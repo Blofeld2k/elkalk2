@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>elkalk2 – Tibber price</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#111827;--mut:#6b7280;--acc:#2563eb;--bar:#93c5fd;--lo:#16a34a;--hi:#dc2626;--bd:#e5e7eb}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--mut:#9ca3af;--acc:#60a5fa;--bar:#3b5b8c;--lo:#22c55e;--hi:#f87171;--bd:#262b36}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+h1{font-size:1.1rem;margin:0}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;color:var(--mut)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mut)}
+.dot.ok{background:var(--lo)}.dot.err{background:var(--hi)}
+.big{font-size:3.4rem;font-weight:700;line-height:1}
+.unit{font-size:1rem;color:var(--mut);margin-left:6px}
+.mut{color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+.stats div{border:1px solid var(--bd);border-radius:10px;padding:8px 10px}
+.stats b{display:block;font-size:1.05rem}
+.stats span{font-size:.75rem;color:var(--mut)}
+label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 4px}
+input{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit}
+button{margin-top:12px;padding:9px 14px;border-radius:8px;border:0;background:var(--acc);color:#fff;font:inherit;cursor:pointer}
+button.ghost{background:transparent;color:var(--mut);border:1px solid var(--bd);margin-left:8px}
+summary{cursor:pointer;font-weight:600}
+svg{width:100%;height:auto;display:block}
+.bar{fill:var(--bar)}.bar.lo{fill:var(--lo)}.bar.hi{fill:var(--hi)}.bar.cur{fill:var(--acc);stroke:var(--fg);stroke-width:1}
+svg text{fill:var(--mut);font-size:10px}
+.legend{display:flex;gap:14px;font-size:.78rem;color:var(--mut);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#msg{color:var(--hi);font-size:.9rem;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>⚡ Electricity price</h1>
+    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span></span>
+  </header>
+
+  <details class="card" id="settings">
+    <summary>Home Assistant connection</summary>
+    <label for="url">Home Assistant URL</label>
+    <input id="url" placeholder="http://homeassistant.local:8123" autocomplete="off">
+    <label for="token">Long-lived access token</label>
+    <input id="token" type="password" placeholder="Profile → Security → Long-lived access tokens" autocomplete="off">
+    <label for="entity">Tibber price sensor</label>
+    <input id="entity" list="entities" placeholder="sensor.electricity_price_home (auto-detected after connecting)" autocomplete="off">
+    <datalist id="entities"></datalist>
+    <button id="save">Save &amp; connect</button>
+    <button id="forget" class="ghost">Forget token</button>
+    <div id="msg"></div>
+    <p class="mut" style="font-size:.8rem">URL, token and sensor are stored only in this browser (localStorage).</p>
+  </details>
+
+  <section class="card">
+    <div><span class="big" id="price">–</span><span class="unit" id="unit"></span></div>
+    <div class="mut" id="ore"></div>
+    <div class="stats">
+      <div><b id="min">–</b><span>Lowest today</span></div>
+      <div><b id="avg">–</b><span>Average today</span></div>
+      <div><b id="max">–</b><span>Highest today</span></div>
+      <div><b id="next">–</b><span>Cheapest coming slot</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div id="chart"><p class="mut">Connect to Home Assistant to see today and tomorrow.</p></div>
+    <div class="legend"><span><i style="background:var(--acc)"></i>Now</span><span><i style="background:var(--lo)"></i>Cheapest 20%</span><span><i style="background:var(--hi)"></i>Most expensive 20%</span></div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const ls = {
+  get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  del: k => { try { localStorage.removeItem(k); } catch {} }
+};
+const pad = n => String(n).padStart(2, '0');
+const fmtLocal = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+let ws, msgId = 0, pending = new Map(), states = {}, prices = [], timers = [], stopped = false, retry;
+const cfg = {
+  url: ls.get('ha_url') || (location.protocol.startsWith('http') && location.pathname.startsWith('/local/') ? location.origin : ''),
+  token: ls.get('ha_token'),
+  entity: ls.get('ha_entity')
+};
+
+function setStatus(text, kind) {
+  $('#status').textContent = text;
+  $('#dot').className = 'dot' + (kind ? ' ' + kind : '');
+}
+function setMsg(t) { $('#msg').textContent = t || ''; }
+
+function send(msg) {
+  const id = ++msgId;
+  return new Promise((res, rej) => {
+    pending.set(id, { res, rej });
+    ws.send(JSON.stringify({ id, ...msg }));
+  });
+}
+
+function connect() {
+  clearTimeout(retry);
+  stopped = false;
+  if (!cfg.url || !cfg.token) { setStatus('Not connected'); $('#settings').open = true; return; }
+  if (location.protocol === 'https:' && cfg.url.startsWith('http:')) {
+    setStatus('Blocked', 'err');
+    setMsg('This page is served over HTTPS but Home Assistant is plain HTTP; the browser blocks that. Open the page over HTTP (e.g. from /config/www in Home Assistant) or use an HTTPS URL for Home Assistant.');
+    return;
+  }
+  setStatus('Connecting…');
+  setMsg('');
+  const wsUrl = cfg.url.replace(/\/+$/, '').replace(/^http/, 'ws') + '/api/websocket';
+  try { ws = new WebSocket(wsUrl); } catch (e) { setStatus('Bad URL', 'err'); setMsg(String(e)); return; }
+  ws.onmessage = async e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: cfg.token }));
+    else if (m.type === 'auth_ok') onReady().catch(err => { setStatus('Error', 'err'); setMsg(err.message || JSON.stringify(err)); });
+    else if (m.type === 'auth_invalid') { stopped = true; setStatus('Invalid token', 'err'); setMsg('Home Assistant rejected the access token.'); $('#settings').open = true; ws.close(); }
+    else if (m.type === 'result') {
+      const p = pending.get(m.id);
+      if (p) { pending.delete(m.id); m.success ? p.res(m.result) : p.rej(m.error); }
+    } else if (m.type === 'event') {
+      const d = m.event && m.event.data;
+      if (d && d.entity_id) { states[d.entity_id] = d.new_state; if (d.entity_id === cfg.entity) render(); }
+    }
+  };
+  ws.onerror = () => { setStatus('Connection error', 'err'); };
+  ws.onclose = () => {
+    timers.forEach(clearInterval); timers = [];
+    pending.forEach(p => p.rej({ message: 'closed' })); pending.clear();
+    if (!stopped) { setStatus('Reconnecting…', 'err'); retry = setTimeout(connect, 5000); }
+  };
+}
+
+async function onReady() {
+  const list = await send({ type: 'get_states' });
+  states = {};
+  list.forEach(s => { states[s.entity_id] = s; });
+  await send({ type: 'subscribe_events', event_type: 'state_changed' });
+  fillEntities();
+  if (!cfg.entity || !states[cfg.entity]) {
+    const guess = candidates()[0];
+    if (guess) { cfg.entity = guess; ls.set('ha_entity', guess); $('#entity').value = guess; }
+  }
+  if (!states[cfg.entity]) { setStatus('Connected', 'ok'); setMsg('Could not find a Tibber price sensor. Pick one in the settings.'); $('#settings').open = true; }
+  else { setStatus('Connected', 'ok'); $('#settings').open = false; }
+  await loadPrices();
+  timers.push(setInterval(loadPrices, 15 * 60 * 1000));
+  timers.push(setInterval(render, 30 * 1000));
+}
+
+function candidates() {
+  return Object.values(states).filter(s => {
+    const id = s.entity_id;
+    if (!id.startsWith('sensor.')) return false;
+    const a = s.attributes || {};
+    return /tibber|electricity_price|elpris/i.test(id) || 'max_price' in a || 'intraday_price_ranking' in a;
+  }).map(s => s.entity_id).sort();
+}
+
+function fillEntities() {
+  const dl = $('#entities');
+  dl.textContent = '';
+  const c = candidates();
+  const rest = Object.keys(states).filter(id => id.startsWith('sensor.') && !c.includes(id)).sort();
+  [...c, ...rest].forEach(id => { const o = document.createElement('option'); o.value = id; dl.appendChild(o); });
+}
+
+async function loadPrices() {
+  try {
+    const s = new Date(); s.setHours(0, 0, 0, 0);
+    const e = new Date(s); e.setDate(e.getDate() + 2);
+    let r;
+    try {
+      r = await send({ type: 'call_service', domain: 'tibber', service: 'get_prices', service_data: { start: fmtLocal(s), end: fmtLocal(e) }, return_response: true });
+    } catch (err) {
+      r = await send({ type: 'call_service', domain: 'tibber', service: 'get_prices', return_response: true });
+    }
+    const homes = (r && r.response && r.response.prices) || {};
+    const first = Object.values(homes)[0] || [];
+    prices = first.map(p => ({ t: new Date(p.start_time || p.start), v: Number(p.price) }))
+      .filter(p => !isNaN(p.t) && !isNaN(p.v)).sort((a, b) => a.t - b.t);
+    if (!prices.length) setMsg('The tibber.get_prices service returned no prices.');
+  } catch (err) {
+    prices = [];
+    setMsg('Could not fetch the price forecast via tibber.get_prices: ' + ((err && err.message) || JSON.stringify(err)));
+  }
+  render();
+}
+
+function stepMs() { return prices.length > 1 ? prices[1].t - prices[0].t : 3600e3; }
+function currentSlot() {
+  const now = Date.now(), st = stepMs();
+  return prices.find(p => now >= p.t && now < p.t.getTime() + st);
+}
+
+function render() {
+  const st = states[cfg.entity];
+  const unit = (st && st.attributes && st.attributes.unit_of_measurement) || '';
+  let cur = st ? parseFloat(st.state) : NaN;
+  const slot = currentSlot();
+  if (isNaN(cur) && slot) cur = slot.v;
+  $('#price').textContent = isNaN(cur) ? '–' : cur.toFixed(2);
+  $('#unit').textContent = unit;
+  $('#ore').textContent = (!isNaN(cur) && /SEK|kr/i.test(unit)) ? `${Math.round(cur * 100)} öre/kWh` : '';
+
+  const today = new Date().toDateString();
+  const td = prices.filter(p => p.t.toDateString() === today).map(p => p.v);
+  const a = (st && st.attributes) || {};
+  const f = v => (v == null || isNaN(v)) ? '–' : Number(v).toFixed(2);
+  $('#min').textContent = td.length ? f(Math.min(...td)) : f(a.min_price);
+  $('#max').textContent = td.length ? f(Math.max(...td)) : f(a.max_price);
+  $('#avg').textContent = td.length ? f(td.reduce((x, y) => x + y, 0) / td.length) : f(a.avg_price);
+
+  const now = Date.now(), future = prices.filter(p => p.t.getTime() + stepMs() > now);
+  if (future.length) {
+    const m = future.reduce((x, y) => y.v < x.v ? y : x);
+    const dayLabel = m.t.toDateString() === today ? '' : ' (tomorrow)';
+    $('#next').textContent = `${hhmm(m.t)}${dayLabel} · ${f(m.v)}`;
+  } else $('#next').textContent = '–';
+  drawChart();
+}
+
+function drawChart() {
+  const el = $('#chart');
+  if (!prices.length) { el.innerHTML = '<p class="mut">No price forecast available.</p>'; return; }
+  const W = 720, H = 230, pl = 36, pb = 24, pt = 10, iw = W - pl, ih = H - pb - pt;
+  const vals = prices.map(p => p.v);
+  const max = Math.max(...vals, 0), min = Math.min(...vals, 0), range = (max - min) || 1;
+  const y = v => pt + ih * (1 - (v - min) / range);
+  const zero = y(0), bw = iw / prices.length;
+  const sorted = [...vals].sort((a, b) => a - b);
+  const lo = sorted[Math.floor(sorted.length * 0.2)], hi = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.8))];
+  const cs = currentSlot();
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Electricity prices for today and tomorrow">`;
+  s += `<text x="2" y="${pt + 8}">${max.toFixed(2)}</text><text x="2" y="${(zero - 2).toFixed(1)}">0</text>`;
+  if (min < 0) s += `<text x="2" y="${H - pb}">${min.toFixed(2)}</text>`;
+  prices.forEach((p, i) => {
+    const x = pl + i * bw, yy = y(p.v);
+    const top = Math.min(yy, zero), h = Math.max(Math.abs(yy - zero), 1);
+    const cls = p === cs ? 'cur' : p.v <= lo ? 'lo' : p.v >= hi ? 'hi' : '';
+    s += `<rect class="bar ${cls}" x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${Math.max(bw - 0.6, 0.5).toFixed(2)}" height="${h.toFixed(2)}"><title>${p.t.toLocaleDateString('sv-SE')} ${hhmm(p.t)}: ${p.v.toFixed(3)}</title></rect>`;
+    if (p.t.getMinutes() === 0 && p.t.getHours() % 6 === 0) {
+      const label = p.t.getHours() === 0 ? p.t.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) : hhmm(p.t);
+      s += `<text x="${x.toFixed(1)}" y="${H - 8}">${label}</text>`;
+    }
+  });
+  s += '</svg>';
+  el.innerHTML = s;
+}
+
+$('#save').onclick = () => {
+  cfg.url = $('#url').value.trim().replace(/\/+$/, '');
+  cfg.token = $('#token').value.trim() || cfg.token;
+  cfg.entity = $('#entity').value.trim();
+  ls.set('ha_url', cfg.url); ls.set('ha_token', cfg.token); ls.set('ha_entity', cfg.entity);
+  $('#token').value = '';
+  stopped = true; if (ws) ws.close();
+  setTimeout(connect, 100);
+};
+$('#forget').onclick = () => {
+  ['ha_url', 'ha_token', 'ha_entity'].forEach(ls.del);
+  cfg.url = cfg.token = cfg.entity = '';
+  stopped = true; if (ws) ws.close();
+  $('#url').value = $('#entity').value = $('#token').value = '';
+  setStatus('Not connected'); setMsg('Saved connection removed.');
+};
+
+$('#url').value = cfg.url;
+$('#entity').value = cfg.entity;
+$('#token').placeholder = cfg.token ? '•••••• (saved – leave empty to keep)' : $('#token').placeholder;
+connect();
+</script>
+</body>
+</html>
