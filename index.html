@@ -12,6 +12,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-appl
 main{max-width:760px;margin:0 auto;padding:16px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 h1{font-size:1.1rem;margin:0}
+h1 small{font-size:.7rem;color:var(--mut);font-weight:400;margin-left:6px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:12px}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;color:var(--mut)}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--mut)}
@@ -33,27 +34,28 @@ svg{width:100%;height:auto;display:block}
 svg text{fill:var(--mut);font-size:10px}
 .legend{display:flex;gap:14px;font-size:.78rem;color:var(--mut);margin-top:6px;flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
-#msg{color:var(--hi);font-size:.9rem;margin-top:8px}
+#msg{font-size:.9rem;margin-top:10px;word-break:break-word}
+#msg.err{color:var(--hi)}
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>⚡ Electricity price</h1>
+    <h1>⚡ Electricity price<small>v2</small></h1>
     <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span></span>
   </header>
 
-  <details class="card" id="settings">
+  <details class="card" id="settings" open>
     <summary>Home Assistant connection</summary>
     <label for="url">Home Assistant URL</label>
-    <input id="url" placeholder="http://homeassistant.local:8123" autocomplete="off">
+    <input id="url" placeholder="http://homeassistant.local" autocomplete="off">
     <label for="token">Long-lived access token</label>
     <input id="token" type="password" placeholder="Profile → Security → Long-lived access tokens" autocomplete="off">
     <label for="entity">Tibber price sensor</label>
-    <input id="entity" list="entities" placeholder="sensor.electricity_price_home (auto-detected after connecting)" autocomplete="off">
+    <input id="entity" list="entities" placeholder="auto-detected after connecting" autocomplete="off">
     <datalist id="entities"></datalist>
-    <button id="save">Save &amp; connect</button>
-    <button id="forget" class="ghost">Forget token</button>
+    <button id="save" type="button">Save &amp; connect</button>
+    <button id="forget" type="button" class="ghost">Forget token</button>
     <div id="msg"></div>
     <p class="mut" style="font-size:.8rem">URL, token and sensor are stored only in this browser (localStorage).</p>
   </details>
@@ -86,18 +88,26 @@ const pad = n => String(n).padStart(2, '0');
 const fmtLocal = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
 const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-let ws, msgId = 0, pending = new Map(), states = {}, prices = [], timers = [], stopped = false, retry;
+function setStatus(text, kind) {
+  $('#status').textContent = text;
+  $('#dot').className = 'dot' + (kind ? ' ' + kind : '');
+}
+function setMsg(t, isErr) {
+  const m = $('#msg');
+  m.textContent = t || '';
+  m.className = isErr ? 'err' : '';
+}
+
+// Show script errors on the page instead of failing silently
+window.addEventListener('error', e => { setStatus('Script error', 'err'); setMsg('Script error: ' + e.message, true); });
+window.addEventListener('unhandledrejection', e => { setMsg('Error: ' + ((e.reason && e.reason.message) || JSON.stringify(e.reason)), true); });
+
+let ws = null, authed = false, msgId = 0, pending = new Map(), states = {}, prices = [], timers = [], stopped = false, retry;
 const cfg = {
   url: ls.get('ha_url') || (location.protocol.startsWith('http') && location.pathname.startsWith('/local/') ? location.origin : ''),
   token: ls.get('ha_token'),
   entity: ls.get('ha_entity')
 };
-
-function setStatus(text, kind) {
-  $('#status').textContent = text;
-  $('#dot').className = 'dot' + (kind ? ' ' + kind : '');
-}
-function setMsg(t) { $('#msg').textContent = t || ''; }
 
 function send(msg) {
   const id = ++msgId;
@@ -107,25 +117,47 @@ function send(msg) {
   });
 }
 
-function connect() {
+function teardown() {
   clearTimeout(retry);
+  timers.forEach(clearInterval); timers = [];
+  pending.forEach(p => p.rej({ message: 'connection closed' })); pending.clear();
+  if (ws) { const old = ws; ws = null; try { old.close(); } catch {} }
+  authed = false;
+}
+
+function connect() {
+  teardown();
   stopped = false;
-  if (!cfg.url || !cfg.token) { setStatus('Not connected'); $('#settings').open = true; return; }
+  if (!cfg.url || !cfg.token) { setStatus('Not connected', 'err'); setMsg('Fill in both the URL and the token.', true); $('#settings').open = true; return; }
   if (location.protocol === 'https:' && cfg.url.startsWith('http:')) {
     setStatus('Blocked', 'err');
-    setMsg('This page is served over HTTPS but Home Assistant is plain HTTP; the browser blocks that. Open the page over HTTP (e.g. from /config/www in Home Assistant) or use an HTTPS URL for Home Assistant.');
+    setMsg('This page is served over HTTPS but Home Assistant is plain HTTP; the browser blocks that. Open the page over HTTP or use an HTTPS URL for Home Assistant.', true);
     return;
   }
-  setStatus('Connecting…');
-  setMsg('');
   const wsUrl = cfg.url.replace(/\/+$/, '').replace(/^http/, 'ws') + '/api/websocket';
-  try { ws = new WebSocket(wsUrl); } catch (e) { setStatus('Bad URL', 'err'); setMsg(String(e)); return; }
-  ws.onmessage = async e => {
+  setStatus('Connecting…');
+  setMsg('Connecting to ' + wsUrl + ' …');
+  let sock;
+  try { sock = new WebSocket(wsUrl); } catch (e) { setStatus('Bad URL', 'err'); setMsg('Could not open ' + wsUrl + ': ' + e.message, true); return; }
+  ws = sock;
+  const guard = setTimeout(() => {
+    if (sock === ws && !authed) { setStatus('No response', 'err'); setMsg('No answer from ' + wsUrl + ' after 8 seconds.', true); }
+  }, 8000);
+
+  sock.onmessage = e => {
+    if (sock !== ws) return;
     const m = JSON.parse(e.data);
-    if (m.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: cfg.token }));
-    else if (m.type === 'auth_ok') onReady().catch(err => { setStatus('Error', 'err'); setMsg(err.message || JSON.stringify(err)); });
-    else if (m.type === 'auth_invalid') { stopped = true; setStatus('Invalid token', 'err'); setMsg('Home Assistant rejected the access token.'); $('#settings').open = true; ws.close(); }
-    else if (m.type === 'result') {
+    if (m.type === 'auth_required') {
+      setMsg('Connected to Home Assistant, logging in…');
+      sock.send(JSON.stringify({ type: 'auth', access_token: cfg.token }));
+    } else if (m.type === 'auth_ok') {
+      authed = true; clearTimeout(guard);
+      onReady().catch(err => { setStatus('Error', 'err'); setMsg('Error: ' + ((err && err.message) || JSON.stringify(err)), true); });
+    } else if (m.type === 'auth_invalid') {
+      stopped = true; clearTimeout(guard);
+      setStatus('Invalid token', 'err'); setMsg('Home Assistant rejected the access token. Create a new one and paste it again.', true);
+      $('#settings').open = true; sock.close();
+    } else if (m.type === 'result') {
       const p = pending.get(m.id);
       if (p) { pending.delete(m.id); m.success ? p.res(m.result) : p.rej(m.error); }
     } else if (m.type === 'event') {
@@ -133,11 +165,21 @@ function connect() {
       if (d && d.entity_id) { states[d.entity_id] = d.new_state; if (d.entity_id === cfg.entity) render(); }
     }
   };
-  ws.onerror = () => { setStatus('Connection error', 'err'); };
-  ws.onclose = () => {
+  sock.onerror = () => {
+    if (sock !== ws) return;
+    setStatus('Connection error', 'err');
+    setMsg('Could not open ' + wsUrl + '. Check the URL (http/https, port).', true);
+  };
+  sock.onclose = ev => {
+    clearTimeout(guard);
+    if (sock !== ws) return;
     timers.forEach(clearInterval); timers = [];
-    pending.forEach(p => p.rej({ message: 'closed' })); pending.clear();
-    if (!stopped) { setStatus('Reconnecting…', 'err'); retry = setTimeout(connect, 5000); }
+    pending.forEach(p => p.rej({ message: 'connection closed' })); pending.clear();
+    if (!stopped) {
+      setStatus('Reconnecting…', 'err');
+      if (!authed) setMsg('Connection closed (code ' + ev.code + ') before login. Retrying in 5 s.', true);
+      retry = setTimeout(connect, 5000);
+    }
   };
 }
 
@@ -151,8 +193,9 @@ async function onReady() {
     const guess = candidates()[0];
     if (guess) { cfg.entity = guess; ls.set('ha_entity', guess); $('#entity').value = guess; }
   }
-  if (!states[cfg.entity]) { setStatus('Connected', 'ok'); setMsg('Could not find a Tibber price sensor. Pick one in the settings.'); $('#settings').open = true; }
-  else { setStatus('Connected', 'ok'); $('#settings').open = false; }
+  setStatus('Connected', 'ok');
+  if (!states[cfg.entity]) { setMsg('Logged in, but no Tibber price sensor was found. Pick one in the sensor field.', true); $('#settings').open = true; }
+  else { setMsg(''); $('#settings').open = false; }
   await loadPrices();
   timers.push(setInterval(loadPrices, 15 * 60 * 1000));
   timers.push(setInterval(render, 30 * 1000));
@@ -189,10 +232,10 @@ async function loadPrices() {
     const first = Object.values(homes)[0] || [];
     prices = first.map(p => ({ t: new Date(p.start_time || p.start), v: Number(p.price) }))
       .filter(p => !isNaN(p.t) && !isNaN(p.v)).sort((a, b) => a.t - b.t);
-    if (!prices.length) setMsg('The tibber.get_prices service returned no prices.');
+    if (!prices.length) setMsg('The tibber.get_prices service returned no prices.', true);
   } catch (err) {
     prices = [];
-    setMsg('Could not fetch the price forecast via tibber.get_prices: ' + ((err && err.message) || JSON.stringify(err)));
+    setMsg('Could not fetch the price forecast via tibber.get_prices: ' + ((err && err.message) || JSON.stringify(err)), true);
   }
   render();
 }
@@ -258,27 +301,28 @@ function drawChart() {
   el.innerHTML = s;
 }
 
-$('#save').onclick = () => {
+$('#save').addEventListener('click', () => {
+  setStatus('Saving…');
+  setMsg('Saving settings…');
   cfg.url = $('#url').value.trim().replace(/\/+$/, '');
   cfg.token = $('#token').value.trim() || cfg.token;
   cfg.entity = $('#entity').value.trim();
   ls.set('ha_url', cfg.url); ls.set('ha_token', cfg.token); ls.set('ha_entity', cfg.entity);
   $('#token').value = '';
-  stopped = true; if (ws) ws.close();
-  setTimeout(connect, 100);
-};
-$('#forget').onclick = () => {
+  connect();
+});
+$('#forget').addEventListener('click', () => {
   ['ha_url', 'ha_token', 'ha_entity'].forEach(ls.del);
   cfg.url = cfg.token = cfg.entity = '';
-  stopped = true; if (ws) ws.close();
+  stopped = true; teardown();
   $('#url').value = $('#entity').value = $('#token').value = '';
   setStatus('Not connected'); setMsg('Saved connection removed.');
-};
+});
 
 $('#url').value = cfg.url;
 $('#entity').value = cfg.entity;
-$('#token').placeholder = cfg.token ? '•••••• (saved – leave empty to keep)' : $('#token').placeholder;
-connect();
+if (cfg.token) $('#token').placeholder = '•••••• (saved – leave empty to keep)';
+if (cfg.url && cfg.token) connect(); else setMsg('Enter the URL and token, then press Save & connect.');
 </script>
 </body>
 </html>
