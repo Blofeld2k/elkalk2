@@ -37,6 +37,12 @@ svg text{fill:var(--mut);font-size:10px}
 #msg{font-size:.9rem;margin-top:10px;word-break:break-word}
 #msg.err{color:var(--hi)}
 
+/* Price interval switch */
+.res{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;font-size:.9rem;color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--field-bd);border-radius:10px;overflow:hidden}
+.seg button{margin:0;padding:6px 14px;border:0;border-radius:0;background:var(--field);color:var(--fg);font-size:.85rem}
+.seg button.on{background:var(--knob);color:#fff}
+
 /* Grid fee row */
 .fee{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;padding-top:14px;border-top:1px solid var(--bd)}
 .fee-title{font-size:1.05rem;font-weight:500}
@@ -53,7 +59,7 @@ svg text{fill:var(--mut);font-size:10px}
 <body>
 <main>
   <header>
-    <h1>⚡ Electricity price<small>v4</small></h1>
+    <h1>⚡ Electricity price<small>v5</small></h1>
     <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span></span>
   </header>
 
@@ -75,11 +81,20 @@ svg text{fill:var(--mut);font-size:10px}
   <section class="card">
     <div><span class="big" id="price">–</span><span class="unit" id="unit"></span></div>
     <div class="mut" id="ore"></div>
+    <div class="mut" id="slotinfo" style="font-size:.85rem"></div>
     <div class="stats">
       <div><b id="min">–</b><span>Lowest today</span></div>
       <div><b id="avg">–</b><span>Average today</span></div>
       <div><b id="max">–</b><span>Highest today</span></div>
       <div><b id="next">–</b><span>Cheapest coming slot</span></div>
+    </div>
+
+    <div class="res">
+      <span>Prisintervall</span>
+      <div class="seg" role="group" aria-label="Prisintervall">
+        <button type="button" id="r60">60 min</button>
+        <button type="button" id="r15">15 min</button>
+      </div>
     </div>
 
     <div class="fee">
@@ -125,12 +140,31 @@ function setMsg(t, isErr) {
 window.addEventListener('error', e => { setStatus('Script error', 'err'); setMsg('Script error: ' + e.message, true); });
 window.addEventListener('unhandledrejection', e => { setMsg('Error: ' + ((e.reason && e.reason.message) || JSON.stringify(e.reason)), true); });
 
-let ws = null, authed = false, msgId = 0, pending = new Map(), states = {}, prices = [], timers = [], stopped = false, retry;
+let ws = null, authed = false, msgId = 0, pending = new Map(), states = {}, rawPrices = [], prices = [], timers = [], stopped = false, retry;
 const cfg = {
   url: ls.get('ha_url') || (location.protocol.startsWith('http') && location.pathname.startsWith('/local/') ? location.origin : ''),
   token: ls.get('ha_token'),
   entity: ls.get('ha_entity')
 };
+
+// Price interval: '15' = price per quarter-hour slot, '60' = hourly average of the slots
+let resCfg = ls.get('res') === '60' ? '60' : '15';
+function applyRes() {
+  if (resCfg !== '60') { prices = rawPrices; return; }
+  const m = new Map();
+  rawPrices.forEach(p => {
+    const h = new Date(p.t); h.setMinutes(0, 0, 0);
+    const k = h.getTime();
+    const o = m.get(k) || { t: h, sum: 0, n: 0 };
+    o.sum += p.v; o.n++;
+    m.set(k, o);
+  });
+  prices = [...m.values()].map(o => ({ t: o.t, v: o.sum / o.n }));
+}
+function syncRes() {
+  $('#r60').classList.toggle('on', resCfg === '60');
+  $('#r15').classList.toggle('on', resCfg === '15');
+}
 
 // Grid fee (nätavgift): öre/kWh, added on top of the spot price when switched on
 const feeCfg = { ore: ls.get('fee_ore') !== '' ? ls.get('fee_ore') : '71', on: ls.get('fee_on') !== '0' };
@@ -263,13 +297,14 @@ async function loadPrices() {
     }
     const homes = (r && r.response && r.response.prices) || {};
     const first = Object.values(homes)[0] || [];
-    prices = first.map(p => ({ t: new Date(p.start_time || p.start), v: Number(p.price) }))
+    rawPrices = first.map(p => ({ t: new Date(p.start_time || p.start), v: Number(p.price) }))
       .filter(p => !isNaN(p.t) && !isNaN(p.v)).sort((a, b) => a.t - b.t);
-    if (!prices.length) setMsg('The tibber.get_prices service returned no prices.', true);
+    if (!rawPrices.length) setMsg('The tibber.get_prices service returned no prices.', true);
   } catch (err) {
-    prices = [];
+    rawPrices = [];
     setMsg('Could not fetch the price forecast via tibber.get_prices: ' + ((err && err.message) || JSON.stringify(err)), true);
   }
+  applyRes();
   render();
 }
 
@@ -284,8 +319,8 @@ function render() {
   const unit = (st && st.attributes && st.attributes.unit_of_measurement) || '';
   curUnit = unit;
   const fee = feeSek();
-  // Prefer the current slot from tibber.get_prices (same quarter-hour price as the Tibber app);
-  // fall back to the sensor state if the forecast is not available.
+  // Prefer the current slot from tibber.get_prices; fall back to the sensor state
+  // if the forecast is not available.
   const slot = currentSlot();
   let spot = slot ? slot.v : (st ? parseFloat(st.state) : NaN);
   const total = spot + fee;
@@ -297,6 +332,7 @@ function render() {
     if (fee > 0) ore += ` · inkl. nätavgift ${Math.round(fee * 100)} öre`;
   }
   $('#ore').textContent = ore;
+  $('#slotinfo').textContent = slot ? `Pris för kl. ${hhmm(slot.t)}–${hhmm(new Date(slot.t.getTime() + stepMs()))}` : '';
 
   const today = new Date().toDateString();
   const td = prices.filter(p => p.t.toDateString() === today).map(p => p.v + fee);
@@ -364,6 +400,11 @@ $('#forget').addEventListener('click', () => {
   $('#url').value = $('#entity').value = $('#token').value = '';
   setStatus('Not connected'); setMsg('Saved connection removed.');
 });
+
+// Price interval controls
+$('#r60').addEventListener('click', () => { resCfg = '60'; ls.set('res', '60'); applyRes(); syncRes(); render(); });
+$('#r15').addEventListener('click', () => { resCfg = '15'; ls.set('res', '15'); applyRes(); syncRes(); render(); });
+syncRes();
 
 // Grid fee controls
 $('#fee').value = feeCfg.ore;
