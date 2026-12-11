@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>elkalk2 – Tibber price</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--fg:#111827;--mut:#6b7280;--acc:#2563eb;--bar:#93c5fd;--lo:#16a34a;--hi:#dc2626;--bd:#e5e7eb}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--mut:#9ca3af;--acc:#60a5fa;--bar:#3b5b8c;--lo:#22c55e;--hi:#f87171;--bd:#262b36}}
+:root{--bg:#f6f7f9;--card:#fff;--fg:#111827;--mut:#6b7280;--acc:#2563eb;--bar:#93c5fd;--lo:#16a34a;--hi:#dc2626;--bd:#e5e7eb;--field:#ece4d3;--field-bd:#ddd1b8;--knob:#7a5a43}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--mut:#9ca3af;--acc:#60a5fa;--bar:#3b5b8c;--lo:#22c55e;--hi:#f87171;--bd:#262b36;--field:#2a2620;--field-bd:#3a342b;--knob:#c49a74}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{max-width:760px;margin:0 auto;padding:16px}
@@ -36,16 +36,26 @@ svg text{fill:var(--mut);font-size:10px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 #msg{font-size:.9rem;margin-top:10px;word-break:break-word}
 #msg.err{color:var(--hi)}
+
+/* Grid fee row */
+.fee{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;padding-top:14px;border-top:1px solid var(--bd)}
+.fee-title{font-size:1.05rem;font-weight:500}
+.fee-sub{display:flex;align-items:center;gap:6px;margin:6px 0 0;font-size:.85rem;color:var(--mut)}
+.fee-sub input{width:80px;padding:6px 10px;border-radius:10px;background:var(--field);border:1px solid var(--field-bd);color:var(--fg);font-size:.95rem}
+.switch{position:relative;display:inline-block;flex:none;width:56px;height:32px;margin:0}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;border-radius:999px;background:var(--field);border:1px solid var(--field-bd);cursor:pointer;transition:background .2s}
+.slider::before{content:"";position:absolute;top:3px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--knob);opacity:.45;transition:transform .2s,opacity .2s}
+.switch input:checked + .slider::before{transform:translateX(22px);opacity:1}
+.switch input:focus-visible + .slider{outline:2px solid var(--acc);outline-offset:2px}
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>⚡ Electricity price<small>v2</small></h1>
+    <h1>⚡ Electricity price<small>v3</small></h1>
     <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span></span>
   </header>
-
-  <p id="hello" style="margin:0 0 12px;font-weight:600">Hello world 👋</p>
 
   <details class="card" id="settings" open>
     <summary>Home Assistant connection</summary>
@@ -70,6 +80,17 @@ svg text{fill:var(--mut);font-size:10px}
       <div><b id="avg">–</b><span>Average today</span></div>
       <div><b id="max">–</b><span>Highest today</span></div>
       <div><b id="next">–</b><span>Cheapest coming slot</span></div>
+    </div>
+
+    <div class="fee">
+      <div>
+        <div class="fee-title">Nätavgift från Ellevio AB</div>
+        <label class="fee-sub" for="fee">öre/kWh: <input id="fee" type="number" inputmode="decimal" min="0" step="0.1" value="71"></label>
+      </div>
+      <label class="switch" aria-label="Lägg till nätavgift i priset">
+        <input type="checkbox" id="feeOn" checked>
+        <span class="slider"></span>
+      </label>
     </div>
   </section>
 
@@ -110,6 +131,16 @@ const cfg = {
   token: ls.get('ha_token'),
   entity: ls.get('ha_entity')
 };
+
+// Grid fee (nätavgift): öre/kWh, added on top of the spot price when switched on
+const feeCfg = { ore: ls.get('fee_ore') !== '' ? ls.get('fee_ore') : '71', on: ls.get('fee_on') !== '0' };
+let curUnit = '';
+function feeSek() {
+  if (!feeCfg.on) return 0;
+  if (curUnit && !/SEK|kr/i.test(curUnit)) return 0;
+  const o = parseFloat(String(feeCfg.ore).replace(',', '.'));
+  return isNaN(o) ? 0 : o / 100;
+}
 
 function send(msg) {
   const id = ++msgId;
@@ -251,26 +282,35 @@ function currentSlot() {
 function render() {
   const st = states[cfg.entity];
   const unit = (st && st.attributes && st.attributes.unit_of_measurement) || '';
-  let cur = st ? parseFloat(st.state) : NaN;
+  curUnit = unit;
+  const fee = feeSek();
+  let spot = st ? parseFloat(st.state) : NaN;
   const slot = currentSlot();
-  if (isNaN(cur) && slot) cur = slot.v;
-  $('#price').textContent = isNaN(cur) ? '–' : cur.toFixed(2);
+  if (isNaN(spot) && slot) spot = slot.v;
+  const total = spot + fee;
+  $('#price').textContent = isNaN(total) ? '–' : total.toFixed(2);
   $('#unit').textContent = unit;
-  $('#ore').textContent = (!isNaN(cur) && /SEK|kr/i.test(unit)) ? `${Math.round(cur * 100)} öre/kWh` : '';
+  let ore = '';
+  if (!isNaN(total) && /SEK|kr/i.test(unit)) {
+    ore = `${Math.round(total * 100)} öre/kWh`;
+    if (fee > 0) ore += ` · inkl. nätavgift ${Math.round(fee * 100)} öre`;
+  }
+  $('#ore').textContent = ore;
 
   const today = new Date().toDateString();
-  const td = prices.filter(p => p.t.toDateString() === today).map(p => p.v);
+  const td = prices.filter(p => p.t.toDateString() === today).map(p => p.v + fee);
   const a = (st && st.attributes) || {};
   const f = v => (v == null || isNaN(v)) ? '–' : Number(v).toFixed(2);
-  $('#min').textContent = td.length ? f(Math.min(...td)) : f(a.min_price);
-  $('#max').textContent = td.length ? f(Math.max(...td)) : f(a.max_price);
-  $('#avg').textContent = td.length ? f(td.reduce((x, y) => x + y, 0) / td.length) : f(a.avg_price);
+  const attr = k => (a[k] == null || isNaN(Number(a[k]))) ? null : Number(a[k]) + fee;
+  $('#min').textContent = td.length ? f(Math.min(...td)) : f(attr('min_price'));
+  $('#max').textContent = td.length ? f(Math.max(...td)) : f(attr('max_price'));
+  $('#avg').textContent = td.length ? f(td.reduce((x, y) => x + y, 0) / td.length) : f(attr('avg_price'));
 
   const now = Date.now(), future = prices.filter(p => p.t.getTime() + stepMs() > now);
   if (future.length) {
     const m = future.reduce((x, y) => y.v < x.v ? y : x);
     const dayLabel = m.t.toDateString() === today ? '' : ' (tomorrow)';
-    $('#next').textContent = `${hhmm(m.t)}${dayLabel} · ${f(m.v)}`;
+    $('#next').textContent = `${hhmm(m.t)}${dayLabel} · ${f(m.v + fee)}`;
   } else $('#next').textContent = '–';
   drawChart();
 }
@@ -278,8 +318,10 @@ function render() {
 function drawChart() {
   const el = $('#chart');
   if (!prices.length) { el.innerHTML = '<p class="mut">No price forecast available.</p>'; return; }
+  const fee = feeSek();
+  const val = p => p.v + fee;
   const W = 720, H = 230, pl = 36, pb = 24, pt = 10, iw = W - pl, ih = H - pb - pt;
-  const vals = prices.map(p => p.v);
+  const vals = prices.map(val);
   const max = Math.max(...vals, 0), min = Math.min(...vals, 0), range = (max - min) || 1;
   const y = v => pt + ih * (1 - (v - min) / range);
   const zero = y(0), bw = iw / prices.length;
@@ -290,10 +332,11 @@ function drawChart() {
   s += `<text x="2" y="${pt + 8}">${max.toFixed(2)}</text><text x="2" y="${(zero - 2).toFixed(1)}">0</text>`;
   if (min < 0) s += `<text x="2" y="${H - pb}">${min.toFixed(2)}</text>`;
   prices.forEach((p, i) => {
-    const x = pl + i * bw, yy = y(p.v);
+    const v = val(p);
+    const x = pl + i * bw, yy = y(v);
     const top = Math.min(yy, zero), h = Math.max(Math.abs(yy - zero), 1);
-    const cls = p === cs ? 'cur' : p.v <= lo ? 'lo' : p.v >= hi ? 'hi' : '';
-    s += `<rect class="bar ${cls}" x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${Math.max(bw - 0.6, 0.5).toFixed(2)}" height="${h.toFixed(2)}"><title>${p.t.toLocaleDateString('sv-SE')} ${hhmm(p.t)}: ${p.v.toFixed(3)}</title></rect>`;
+    const cls = p === cs ? 'cur' : v <= lo ? 'lo' : v >= hi ? 'hi' : '';
+    s += `<rect class="bar ${cls}" x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${Math.max(bw - 0.6, 0.5).toFixed(2)}" height="${h.toFixed(2)}"><title>${p.t.toLocaleDateString('sv-SE')} ${hhmm(p.t)}: ${v.toFixed(3)}</title></rect>`;
     if (p.t.getMinutes() === 0 && p.t.getHours() % 6 === 0) {
       const label = p.t.getHours() === 0 ? p.t.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) : hhmm(p.t);
       s += `<text x="${x.toFixed(1)}" y="${H - 8}">${label}</text>`;
@@ -320,6 +363,12 @@ $('#forget').addEventListener('click', () => {
   $('#url').value = $('#entity').value = $('#token').value = '';
   setStatus('Not connected'); setMsg('Saved connection removed.');
 });
+
+// Grid fee controls
+$('#fee').value = feeCfg.ore;
+$('#feeOn').checked = feeCfg.on;
+$('#fee').addEventListener('input', e => { feeCfg.ore = e.target.value; ls.set('fee_ore', e.target.value); render(); });
+$('#feeOn').addEventListener('change', e => { feeCfg.on = e.target.checked; ls.set('fee_on', e.target.checked ? '1' : '0'); render(); });
 
 $('#url').value = cfg.url;
 $('#entity').value = cfg.entity;
