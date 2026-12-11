@@ -25,7 +25,7 @@ h1 small{font-size:.7rem;color:var(--mut);font-weight:400;margin-left:6px}
 .stats b{display:block;font-size:1.05rem}
 .stats span{font-size:.75rem;color:var(--mut)}
 label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 4px}
-input{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit}
+input,select{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit}
 button{margin-top:12px;padding:9px 14px;border-radius:8px;border:0;background:var(--acc);color:#fff;font:inherit;cursor:pointer}
 button.ghost{background:transparent;color:var(--mut);border:1px solid var(--bd);margin-left:8px}
 summary{cursor:pointer;font-weight:600}
@@ -54,12 +54,30 @@ svg text{fill:var(--mut);font-size:10px}
 .slider::before{content:"";position:absolute;top:3px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--knob);opacity:.45;transition:transform .2s,opacity .2s}
 .switch input:checked + .slider::before{transform:translateX(22px);opacity:1}
 .switch input:focus-visible + .slider{outline:2px solid var(--acc);outline-offset:2px}
+
+/* Appliances */
+.app-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
+.app-head b{font-size:1.05rem}
+#appStatus{font-size:.8rem}
+#appStatus.bad{color:var(--hi)}
+.app{padding:10px 0;border-top:1px solid var(--bd)}
+.app:first-child{border-top:0}
+.app-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.app-name{font-weight:600}
+.app-cost{font-weight:700;font-size:1.15rem;white-space:nowrap}
+.app-sub{font-size:.8rem;color:var(--mut);margin-top:2px}
+.app-act{display:flex;gap:8px;margin-top:6px}
+.app-act button{margin:0;padding:4px 10px;font-size:.8rem;background:transparent;color:var(--mut);border:1px solid var(--bd)}
+.app-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.app-form .full{grid-column:1/-1}
+.app-form button{margin:0}
+.app-form button.ghost{margin:0}
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>⚡ Electricity price<small>v5</small></h1>
+    <h1>⚡ Electricity price<small>v6</small></h1>
     <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span></span>
   </header>
 
@@ -109,6 +127,25 @@ svg text{fill:var(--mut);font-size:10px}
     </div>
   </section>
 
+  <section class="card" id="apps">
+    <div class="app-head"><b>Apparater</b><span id="appStatus" class="mut"></span></div>
+    <div id="appList"><p class="mut" style="margin:0 0 8px">Inga apparater ännu.</p></div>
+    <details id="appDetails">
+      <summary id="appSummary">Lägg till apparat</summary>
+      <div class="app-form">
+        <input id="aName" class="full" placeholder="Namn, t.ex. Diskmaskin" autocomplete="off">
+        <select id="aMode" class="full">
+          <option value="kwh">kWh per körning</option>
+          <option value="wh">Watt × timmar per körning</option>
+        </select>
+        <input id="aV1" type="number" inputmode="decimal" min="0" step="any" placeholder="kWh">
+        <input id="aV2" type="number" inputmode="decimal" min="0" step="any" placeholder="Timmar" hidden>
+        <button id="aSave" type="button" class="full">Spara</button>
+        <button id="aCancel" type="button" class="ghost full" hidden>Avbryt redigering</button>
+      </div>
+    </details>
+  </section>
+
   <section class="card">
     <div id="chart"><p class="mut">Connect to Home Assistant to see today and tomorrow.</p></div>
     <div class="legend"><span><i style="background:var(--acc)"></i>Now</span><span><i style="background:var(--lo)"></i>Cheapest 20%</span><span><i style="background:var(--hi)"></i>Most expensive 20%</span></div>
@@ -125,6 +162,8 @@ const ls = {
 const pad = n => String(n).padStart(2, '0');
 const fmtLocal = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
 const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = x => String(+Number(x).toFixed(3));
 
 function setStatus(text, kind) {
   $('#status').textContent = text;
@@ -141,6 +180,7 @@ window.addEventListener('error', e => { setStatus('Script error', 'err'); setMsg
 window.addEventListener('unhandledrejection', e => { setMsg('Error: ' + ((e.reason && e.reason.message) || JSON.stringify(e.reason)), true); });
 
 let ws = null, authed = false, msgId = 0, pending = new Map(), states = {}, rawPrices = [], prices = [], timers = [], stopped = false, retry;
+let lastTotal = NaN;
 const cfg = {
   url: ls.get('ha_url') || (location.protocol.startsWith('http') && location.pathname.startsWith('/local/') ? location.origin : ''),
   token: ls.get('ha_token'),
@@ -324,6 +364,7 @@ function render() {
   const slot = currentSlot();
   let spot = slot ? slot.v : (st ? parseFloat(st.state) : NaN);
   const total = spot + fee;
+  lastTotal = total;
   $('#price').textContent = isNaN(total) ? '–' : total.toFixed(2);
   $('#unit').textContent = unit;
   let ore = '';
@@ -350,6 +391,7 @@ function render() {
     $('#next').textContent = `${hhmm(m.t)}${dayLabel} · ${f(m.v + fee)}`;
   } else $('#next').textContent = '–';
   drawChart();
+  renderAppliances();
 }
 
 function drawChart() {
@@ -383,6 +425,132 @@ function drawChart() {
   el.innerHTML = s;
 }
 
+/* ---------- Appliances ----------
+   Stored as a JSON list in /config/www/elkalk2/appliances.json on the Home Assistant.
+   Read with fetch(); written through the shell_command.save_appliances action
+   (the browser cannot write files itself). A copy is kept in localStorage as a fallback. */
+let appliances = [], editId = null;
+
+function b64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+function setAppStatus(t, bad) {
+  const e = $('#appStatus');
+  e.textContent = t || '';
+  e.className = bad ? 'bad' : 'mut';
+}
+
+async function loadAppliances() {
+  try {
+    const r = await fetch(new URL('appliances.json', location.href).href + '?x=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (!Array.isArray(j)) throw new Error('not a list');
+    appliances = j;
+    ls.set('appliances_cache', JSON.stringify(j));
+  } catch (e) {
+    // File missing (normal on first run) or page opened outside Home Assistant: use the local copy
+    try { const c = JSON.parse(ls.get('appliances_cache') || '[]'); if (Array.isArray(c)) appliances = c; } catch {}
+  }
+  renderAppliances();
+}
+
+async function saveAppliances() {
+  ls.set('appliances_cache', JSON.stringify(appliances));
+  if (!ws || !authed) { setAppStatus('Sparad bara i webbläsaren – anslut till Home Assistant för att spara på Green.', true); return; }
+  setAppStatus('Sparar…');
+  try {
+    const json = JSON.stringify(appliances, null, 2);
+    const r = await send({ type: 'call_service', domain: 'shell_command', service: 'save_appliances', service_data: { data: b64(json) }, return_response: true });
+    const resp = r && r.response;
+    if (resp && resp.returncode !== 0) throw new Error((resp.stderr || '').trim() || ('returncode ' + resp.returncode));
+    setAppStatus('Sparad ✓');
+  } catch (err) {
+    setAppStatus('Kunde inte spara: ' + ((err && err.message) || JSON.stringify(err)), true);
+  }
+}
+
+function renderAppliances() {
+  const list = $('#appList');
+  if (!appliances.length) { list.innerHTML = '<p class="mut" style="margin:0 0 8px">Inga apparater ännu.</p>'; return; }
+  const fee = feeSek(), now = Date.now(), st = stepMs();
+  const future = prices.filter(p => p.t.getTime() + st > now);
+  const cheap = future.length ? future.reduce((x, y) => y.v < x.v ? y : x) : null;
+  const cur = lastTotal, kr = /SEK|kr/i.test(curUnit) ? ' kr' : '';
+  const today = new Date().toDateString();
+  list.innerHTML = appliances.map(a => {
+    const kwh = Number(a.kwh) || 0;
+    const cost = isNaN(cur) ? null : kwh * cur;
+    let detail = `${num(kwh)} kWh per körning`;
+    if (a.watts != null && a.hours != null) detail = `${num(a.watts)} W × ${num(a.hours)} h = ${detail}`;
+    let best = '';
+    if (cost != null && cheap) {
+      const cc = kwh * (cheap.v + fee), save = cost - cc;
+      if (save >= 0.005) best = `Billigast kl. ${hhmm(cheap.t)}${cheap.t.toDateString() === today ? '' : ' (imorgon)'}: ${cc.toFixed(2)}${kr} · sparar ${save.toFixed(2)}${kr}`;
+      else best = 'Det är billigast just nu';
+    }
+    return `<div class="app"><div class="app-row"><span class="app-name">${esc(a.name)}</span><span class="app-cost">${cost == null ? '–' : cost.toFixed(2) + kr}</span></div>`
+      + `<div class="app-sub">${esc(detail)}</div>`
+      + (best ? `<div class="app-sub">${esc(best)}</div>` : '')
+      + `<div class="app-act"><button type="button" data-act="edit" data-id="${esc(a.id)}">Redigera</button><button type="button" data-act="del" data-id="${esc(a.id)}">Ta bort</button></div></div>`;
+  }).join('');
+}
+
+function syncMode() {
+  const wh = $('#aMode').value === 'wh';
+  $('#aV2').hidden = !wh;
+  $('#aV1').placeholder = wh ? 'Watt' : 'kWh';
+}
+function resetForm() {
+  editId = null;
+  $('#aName').value = ''; $('#aV1').value = ''; $('#aV2').value = '';
+  $('#aMode').value = 'kwh'; syncMode();
+  $('#aCancel').hidden = true;
+  $('#appSummary').textContent = 'Lägg till apparat';
+}
+
+$('#aMode').addEventListener('change', syncMode);
+$('#aCancel').addEventListener('click', () => { resetForm(); $('#appDetails').open = false; });
+$('#aSave').addEventListener('click', () => {
+  const name = $('#aName').value.trim();
+  const wh = $('#aMode').value === 'wh';
+  const v1 = parseFloat($('#aV1').value), v2 = parseFloat($('#aV2').value);
+  const item = { id: editId || ('a' + Date.now().toString(36)), name };
+  if (wh) { item.watts = v1; item.hours = v2; item.kwh = Math.round(v1 * v2) / 1000; }
+  else item.kwh = v1;
+  if (!name) { setAppStatus('Ange ett namn.', true); return; }
+  if (!(item.kwh > 0)) { setAppStatus('Ange en förbrukning större än 0.', true); return; }
+  const i = appliances.findIndex(a => a.id === item.id);
+  if (i >= 0) appliances[i] = item; else appliances.push(item);
+  resetForm();
+  $('#appDetails').open = false;
+  renderAppliances();
+  saveAppliances();
+});
+$('#appList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const a = appliances.find(x => x.id === b.dataset.id);
+  if (!a) return;
+  if (b.dataset.act === 'del') {
+    if (!confirm('Ta bort ' + a.name + '?')) return;
+    appliances = appliances.filter(x => x.id !== a.id);
+    renderAppliances();
+    saveAppliances();
+  } else {
+    editId = a.id;
+    $('#aName').value = a.name;
+    if (a.watts != null && a.hours != null) { $('#aMode').value = 'wh'; syncMode(); $('#aV1').value = a.watts; $('#aV2').value = a.hours; }
+    else { $('#aMode').value = 'kwh'; syncMode(); $('#aV1').value = a.kwh; $('#aV2').value = ''; }
+    $('#aCancel').hidden = false;
+    $('#appSummary').textContent = 'Redigera apparat';
+    $('#appDetails').open = true;
+  }
+});
+
 $('#save').addEventListener('click', () => {
   setStatus('Saving…');
   setMsg('Saving settings…');
@@ -415,6 +583,8 @@ $('#feeOn').addEventListener('change', e => { feeCfg.on = e.target.checked; ls.s
 $('#url').value = cfg.url;
 $('#entity').value = cfg.entity;
 if (cfg.token) $('#token').placeholder = '•••••• (saved – leave empty to keep)';
+syncMode();
+loadAppliances();
 if (cfg.url && cfg.token) connect(); else setMsg('Enter the URL and token, then press Save & connect.');
 </script>
 </body>
