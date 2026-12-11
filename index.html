@@ -53,7 +53,7 @@ svg text{fill:var(--mut);font-size:10px}
 <body>
 <main>
   <header>
-    <h1>⚡ Electricity price<small>v3</small></h1>
+    <h1>⚡ Electricity price<small>v4</small></h1>
     <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span></span>
   </header>
 
@@ -284,9 +284,10 @@ function render() {
   const unit = (st && st.attributes && st.attributes.unit_of_measurement) || '';
   curUnit = unit;
   const fee = feeSek();
-  let spot = st ? parseFloat(st.state) : NaN;
+  // Prefer the current slot from tibber.get_prices (same quarter-hour price as the Tibber app);
+  // fall back to the sensor state if the forecast is not available.
   const slot = currentSlot();
-  if (isNaN(spot) && slot) spot = slot.v;
+  let spot = slot ? slot.v : (st ? parseFloat(st.state) : NaN);
   const total = spot + fee;
   $('#price').textContent = isNaN(total) ? '–' : total.toFixed(2);
   $('#unit').textContent = unit;
