@@ -28,7 +28,7 @@ input,select{font:inherit;color:var(--label)}
 .eyebrow-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .eyebrow{font-size:15px;color:var(--sec);text-transform:uppercase;letter-spacing:.02em}
 .pill{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--sec)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--sec)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sec);flex:none}
 .dot.ok{background:var(--green)}.dot.err{background:var(--red)}
 .title-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:2px}
 h1{font-size:42px;font-weight:700;letter-spacing:-.035em;margin:0;line-height:1.1}
@@ -63,7 +63,7 @@ h1{font-size:42px;font-weight:700;letter-spacing:-.035em;margin:0;line-height:1.
 .num{font-size:64px;font-weight:700;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
 .unit{font-size:20px;color:var(--sec)}
 .levelline{display:flex;align-items:center;gap:7px;font-size:15px;color:var(--sec);margin-top:2px;min-height:22px}
-.ldot{width:9px;height:9px;border-radius:50%;background:var(--sec);flex:none}
+.ldot{width:9px;height:9px;min-width:9px;border-radius:50%;background:var(--sec);flex:none}
 .ldot.lo{background:var(--green)}.ldot.hi{background:var(--red)}
 #ore{font-size:14px;color:var(--sec);margin-top:1px;min-height:20px}
 .chart-hero{margin:6px -4px 0}
@@ -151,7 +151,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
 <div class="app">
   <header class="head">
     <div class="eyebrow-row">
-      <span class="eyebrow">Energi · v10</span>
+      <span class="eyebrow">Energi · v11</span>
       <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span></span>
     </div>
     <div class="title-row">
@@ -546,7 +546,8 @@ function render() {
   if (slot) parts.push(`kl. ${hhmm(slot.t)}\u2013${hhmm(new Date(slot.t.getTime() + stepMs()))}`);
   $('#levelText').textContent = parts.join(' \u2022 ');
   $('#ldot').hidden = !level;
-  $('#ldot').className = 'ldot ' + level;
+  // NB: only 'lo' / 'hi' get a modifier class; 'mid' must not be used as a class name (it is used for layout elsewhere)
+  $('#ldot').className = 'ldot' + (level === 'lo' || level === 'hi' ? ' ' + level : '');
 
   const today = new Date().toDateString();
   const td = prices.filter(p => p.t.toDateString() === today).map(p => p.v + fee);
@@ -654,9 +655,10 @@ function areaChart(el, full) {
           sum += arr[i + w].v - arr[i].v;
         }
         const a = arr[bi], b = arr[bi + w - 1];
-        const x1 = X(a.t.getTime() + step / 2), x2 = X(b.t.getTime() + step / 2), mx = Math.min(Math.max((x1 + x2) / 2, 70), W - 70);
+        const x1 = X(a.t.getTime() + step / 2), x2 = X(b.t.getTime() + step / 2), mx = Math.min(Math.max((x1 + x2) / 2, 80), W - 80);
+        const dayTag = a.t.toDateString() === new Date().toDateString() ? '' : ' (imorgon)';
         s += `<line x1="${x1.toFixed(1)}" x2="${x2.toFixed(1)}" y1="${bottom + 9}" y2="${bottom + 9}" stroke="var(--sec)" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>`;
-        s += `<text x="${mx.toFixed(1)}" y="${bottom + 25}" text-anchor="middle">Dyraste timmarna ${hm(a.t)}\u2013${hm(new Date(b.t.getTime() + step))}</text>`;
+        s += `<text x="${mx.toFixed(1)}" y="${bottom + 25}" text-anchor="middle">Dyraste timmarna ${hm(a.t)}\u2013${hm(new Date(b.t.getTime() + step))}${dayTag}</text>`;
       }
     }
   }
