@@ -151,7 +151,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
 <div class="app">
   <header class="head">
     <div class="eyebrow-row">
-      <span class="eyebrow">Energi · v11</span>
+      <span class="eyebrow">Energi · v12</span>
       <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span></span>
     </div>
     <div class="title-row">
@@ -266,8 +266,8 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
       <div class="group">
         <div class="field"><input id="aName" placeholder="Namn, t.ex. Diskmaskin" autocomplete="off"></div>
         <div class="field"><label for="aCat">Kategori</label><select id="aCat"><option value="kok">Kök</option><option value="klimat">Klimat</option><option value="tvatt">Tvätt</option><option value="vardagsrum">Vardagsrum</option><option value="ovrigt">Övrigt</option></select></div>
-        <div class="field"><label for="aMode">Förbrukning</label><select id="aMode"><option value="kwh">kWh per körning</option><option value="wh">Watt × timmar per körning</option></select></div>
-        <div class="field"><input id="aV1" type="number" inputmode="decimal" min="0" step="any" placeholder="kWh"></div>
+        <div class="field"><label for="aMode">Förbrukning</label><select id="aMode"><option value="kwh">kWh per körning (heltal)</option><option value="wh">Watt × timmar per körning</option></select></div>
+        <div class="field"><input id="aV1" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="kWh (heltal)"></div>
         <div class="field" hidden><input id="aV2" type="number" inputmode="decimal" min="0" step="any" placeholder="Timmar"></div>
       </div>
       <button type="button" class="btn danger" id="aDel" hidden>Ta bort apparat</button>
@@ -333,9 +333,10 @@ const cfg = {
   entity: ls.get('ha_entity')
 };
 
-// Prices are shown in öre when the sensor reports SEK (e.g. "249 öre")
+// Prices are shown in öre when the sensor reports SEK (e.g. "249 öre"); appliance costs in kr (e.g. "3,91 kr")
 const isSekUnit = () => !curUnit || /SEK|kr/i.test(curUnit);
 const P = v => (v == null || isNaN(v)) ? '–' : (isSekUnit() ? Math.round(v * 100) + ' öre' : Number(v).toFixed(2));
+const K = v => (v == null || isNaN(v)) ? '–' : (isSekUnit() ? v.toFixed(2).replace('.', ',') + ' kr' : v.toFixed(2));
 const ax = v => isSekUnit() ? String(Math.round(v * 100)) : v.toFixed(2);
 
 // Price interval: '15' = price per quarter-hour slot, '60' = hourly average of the slots
@@ -745,11 +746,11 @@ function fillList(el, limit) {
     let best = '';
     if (cost != null && cheap) {
       const cc = kwh * (cheap.v + fee), save = cost - cc;
-      best = save >= 0.005 ? `Billigast ${hhmm(cheap.t)}${cheap.t.toDateString() === today ? '' : ' (imorgon)'} \u00b7 ${P(cc)}` : 'Billigast just nu';
+      best = save >= 0.005 ? `Billigast ${hhmm(cheap.t)}${cheap.t.toDateString() === today ? '' : ' (imorgon)'} \u00b7 ${K(cc)}` : 'Billigast just nu';
     }
     return `<div class="app-item" data-id="${esc(a.id)}" role="button" tabindex="0"><span class="ico" style="background:rgba(${c.c},.16)">${c.i}</span>`
       + `<div class="mid"><div class="t">${esc(a.name)}</div><div class="s">${esc(c.l)} \u2022 ${esc(num(kwh))} kWh per k\u00f6rning</div></div>`
-      + `<div class="rt"><div class="cost">${cost == null ? '\u2013' : P(cost)}</div><div class="s">${esc(best)}</div></div><span class="chev">\u203a</span></div>`;
+      + `<div class="rt"><div class="cost">${cost == null ? '\u2013' : K(cost)}</div><div class="s">${esc(best)}</div></div><span class="chev">\u203a</span></div>`;
   }).join('') || '<div class="empty">Inga apparater i den h\u00e4r kategorin.</div>';
 }
 
@@ -763,7 +764,7 @@ function renderAppliances() {
 function syncMode() {
   const wh = $('#aMode').value === 'wh';
   $('#aV2').parentElement.hidden = !wh;
-  $('#aV1').placeholder = wh ? 'Watt' : 'kWh';
+  $('#aV1').placeholder = wh ? 'Watt (heltal)' : 'kWh (heltal)';
 }
 function resetForm() {
   editId = null;
@@ -781,8 +782,9 @@ function openSheet(id) {
     editId = id;
     $('#aName').value = a.name;
     $('#aCat').value = catOf(a);
-    if (a.watts != null && a.hours != null) { $('#aMode').value = 'wh'; syncMode(); $('#aV1').value = a.watts; $('#aV2').value = a.hours; }
-    else { $('#aMode').value = 'kwh'; syncMode(); $('#aV1').value = a.kwh; }
+    if (a.watts != null && a.hours != null) { $('#aMode').value = 'wh'; syncMode(); $('#aV1').value = Math.round(a.watts); $('#aV2').value = a.hours; }
+    else if (Number.isInteger(Number(a.kwh))) { $('#aMode').value = 'kwh'; syncMode(); $('#aV1').value = a.kwh; }
+    else { $('#aMode').value = 'wh'; syncMode(); $('#aV1').value = Math.round(Number(a.kwh) * 1000); $('#aV2').value = 1; } // decimal kWh: shown as watts x 1 hour
     $('#aDel').hidden = false;
     $('#sheetTitle').textContent = 'Redigera apparat';
   }
@@ -791,17 +793,22 @@ function openSheet(id) {
 function closeSheet() { $('#sheet').hidden = true; resetForm(); }
 
 $('#aMode').addEventListener('change', syncMode);
+// kWh (and watt) accept whole numbers only: strip everything but digits while typing
+$('#aV1').addEventListener('input', e => { const c = e.target.value.replace(/[^0-9]/g, ''); if (c !== e.target.value) e.target.value = c; });
 $('#aCancel').addEventListener('click', closeSheet);
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 $('#aSave').addEventListener('click', () => {
   const name = $('#aName').value.trim();
   const wh = $('#aMode').value === 'wh';
-  const v1 = parseFloat($('#aV1').value), v2 = parseFloat($('#aV2').value);
+  const raw1 = $('#aV1').value.trim();
+  const v1 = /^\d+$/.test(raw1) ? parseInt(raw1, 10) : NaN;
+  const v2 = parseFloat(String($('#aV2').value).replace(',', '.'));
   const item = { id: editId || ('a' + Date.now().toString(36)), name, cat: $('#aCat').value };
+  if (!name) { toast('Ange ett namn.', true); return; }
+  if (!(v1 > 0)) { toast(wh ? 'Ange watt som ett heltal st\u00f6rre \u00e4n 0.' : 'kWh m\u00e5ste vara ett heltal st\u00f6rre \u00e4n 0.', true); return; }
+  if (wh && !(v2 > 0)) { toast('Ange antal timmar st\u00f6rre \u00e4n 0.', true); return; }
   if (wh) { item.watts = v1; item.hours = v2; item.kwh = Math.round(v1 * v2) / 1000; }
   else item.kwh = v1;
-  if (!name) { toast('Ange ett namn.', true); return; }
-  if (!(item.kwh > 0)) { toast('Ange en f\u00f6rbrukning st\u00f6rre \u00e4n 0.', true); return; }
   const i = appliances.findIndex(a => a.id === item.id);
   if (i >= 0) appliances[i] = item; else appliances.push(item);
   closeSheet();
