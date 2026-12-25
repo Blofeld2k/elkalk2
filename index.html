@@ -195,7 +195,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
 <div class="app">
   <header class="head">
     <span class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg></span>
-    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span>· v18</span></span>
+    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span>· v19</span></span>
     <nav class="tabbar">
       <button type="button" class="tab on" data-tab="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>Live</button>
       <button type="button" class="tab" data-tab="apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8 6.5h.01M11 6.5h.01"/></svg>Apparater</button>
@@ -258,8 +258,8 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
         <p class="lead">Idag och imorgon, öre per kWh</p>
         <div id="chartFull"></div>
         <div class="cols" style="margin-top:44px">
-          <div><div class="sec-h">Billigaste timmarna</div><div class="group" id="cheapList"></div></div>
-          <div><div class="sec-h" style="margin-top:0">Dyraste timmarna</div><div class="group" id="dearList"></div></div>
+          <div><div class="sec-h">Billigast framöver</div><div class="group" id="cheapList"></div></div>
+          <div><div class="sec-h" style="margin-top:0">Dyrast framöver</div><div class="group" id="dearList"></div></div>
         </div>
       </div>
     </div>
@@ -348,7 +348,6 @@ const ls = {
 const pad = n => String(n).padStart(2, '0');
 const fmtLocal = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
 const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const hm = d => d.getMinutes() === 0 ? String(d.getHours()) : hhmm(d);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = x => String(+Number(x).toFixed(3));
 
@@ -763,9 +762,9 @@ function areaChart(el, full) {
         }
         const a = arr[bi], b = arr[bi + w - 1];
         const x1 = X(a.t.getTime() + step / 2), x2 = X(b.t.getTime() + step / 2), mx = Math.min(Math.max((x1 + x2) / 2, 122), W - 122);
-        const dayTag = a.t.toDateString() === new Date().toDateString() ? '' : ' (imorgon)';
+        const dayTag = a.t.toDateString() === new Date().toDateString() ? 'idag' : 'imorgon';
         s += `<line x1="${x1.toFixed(1)}" x2="${x2.toFixed(1)}" y1="${bottom + 9}" y2="${bottom + 9}" stroke="var(--sec)" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>`;
-        s += `<text x="${mx.toFixed(1)}" y="${bottom + 28}" text-anchor="middle">Dyraste timmarna ${hm(a.t)}–${hm(new Date(b.t.getTime() + step))}${dayTag}</text>`;
+        s += `<text x="${mx.toFixed(1)}" y="${bottom + 28}" text-anchor="middle">Dyrast framöver: ${dayTag} ${hhmm(a.t)}–${hhmm(new Date(b.t.getTime() + step))}</text>`;
       }
     }
   }
