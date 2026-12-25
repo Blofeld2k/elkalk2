@@ -8,12 +8,12 @@
 <style>
 :root{
   --bg:#f2f2f7;--card:#ffffff;--label:#000000;--sec:#6e6e73;--sep:rgba(60,60,67,.14);--fill:rgba(118,118,128,.12);
-  --blue:#007aff;--green:#34c759;--red:#ff3b30;--bar-bg:rgba(249,249,251,.86);
+  --blue:#007aff;--green:#34c759;--red:#ff3b30;--orange:#ff9500;--purple:#af52de;--bar-bg:rgba(249,249,251,.86);
   --shadow:0 1px 2px rgba(0,0,0,.04),0 10px 28px rgba(0,0,0,.06);
 }
 @media(prefers-color-scheme:dark){:root{
   --bg:#000000;--card:#1c1c1e;--label:#ffffff;--sec:#98989f;--sep:rgba(84,84,88,.55);--fill:rgba(118,118,128,.24);
-  --blue:#0a84ff;--green:#30d158;--red:#ff453a;--bar-bg:rgba(22,22,24,.86);
+  --blue:#0a84ff;--green:#30d158;--red:#ff453a;--orange:#ff9f0a;--purple:#bf5af2;--bar-bg:rgba(22,22,24,.86);
   --shadow:none;
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -59,13 +59,14 @@ h1{font-size:42px;font-weight:700;letter-spacing:-.035em;margin:0;line-height:1.
 
 /* Hero */
 .hero .eyebrow{font-size:14px}
-.pricerow{display:flex;align-items:baseline;gap:8px;margin-top:2px}
+.pricerow{display:flex;align-items:baseline;gap:8px;margin-top:2px;cursor:pointer;width:fit-content}
 .num{font-size:64px;font-weight:700;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
 .unit{font-size:20px;color:var(--sec)}
 .levelline{display:flex;align-items:center;gap:7px;font-size:15px;color:var(--sec);margin-top:2px;min-height:22px}
 .ldot{width:9px;height:9px;min-width:9px;border-radius:50%;background:var(--sec);flex:none}
 .ldot.lo{background:var(--green)}.ldot.hi{background:var(--red)}
 #ore{font-size:14px;color:var(--sec);margin-top:1px;min-height:20px}
+.why{color:var(--blue);font-size:14px;margin-top:4px;display:block}
 .chart-hero{margin:6px -4px 0}
 .stats3{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--sep);margin-top:10px;padding-top:14px}
 .stats3>div{text-align:center;border-left:1px solid var(--sep)}
@@ -145,13 +146,28 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
 .sheet-h .link.strong{font-weight:600}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));background:rgba(40,40,44,.95);color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;z-index:60;max-width:90%;text-align:center}
 .toast.bad{background:#c62828}
+
+/* Price breakdown */
+.why-h{display:flex;justify-content:space-between;align-items:center;padding:18px 4px 12px}
+.why-h h3{font-size:22px;margin:0;font-weight:700;letter-spacing:-.01em}
+.xbtn{width:36px;height:36px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-size:22px;line-height:1;color:var(--sec)}
+.wbig{font-size:60px;font-weight:700;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
+.wbig small{font-size:18px;color:var(--sec);font-weight:500;letter-spacing:0;margin-left:8px}
+.wbar{display:flex;gap:2px;height:14px;border-radius:999px;overflow:hidden;margin:16px 0 6px}
+.wbar i{display:block;min-width:3px}
+.wrow{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--sep)}
+.wdot{width:12px;height:12px;border-radius:50%;margin-top:6px;flex:none}
+.wv{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;white-space:nowrap;font-size:16px;padding-top:2px}
+.wtot{border-top:2px solid var(--label);margin-top:2px}
+.weq{font-weight:700;width:12px;text-align:center;flex:none;margin-top:1px}
+.wtot .wv{color:var(--blue);font-size:19px}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="head">
     <div class="eyebrow-row">
-      <span class="eyebrow">Energi · v13</span>
+      <span class="eyebrow">Energi · v14</span>
       <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span></span>
     </div>
     <div class="title-row">
@@ -167,9 +183,10 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
   <section class="view" id="v-live">
     <div class="card hero">
       <div class="eyebrow">Nuvarande pris</div>
-      <div class="pricerow"><span class="num" id="price">–</span><span class="unit" id="unit"></span></div>
+      <div class="pricerow" id="priceRow" role="button" tabindex="0" aria-label="Visa hur priset räknas"><span class="num" id="price">–</span><span class="unit" id="unit"></span></div>
       <div class="levelline"><i class="ldot" id="ldot" hidden></i><span id="levelText"></span></div>
       <div id="ore"></div>
+      <button type="button" class="why" id="whyBtn">Så räknas priset ›</button>
       <div class="chart-hero" id="chartHero"></div>
       <div class="stats3">
         <div><span>Lägst idag</span><b id="min">–</b></div>
@@ -235,7 +252,12 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
         <label class="t" for="fee">öre/kWh:</label>
         <input id="fee" class="num-in" type="number" inputmode="decimal" min="0" step="0.1" value="71">
       </div>
+      <div class="row">
+        <label class="t" for="tax">Skatter och avgifter från Tibber, öre/kWh:</label>
+        <input id="tax" class="num-in" type="number" inputmode="decimal" min="0" step="0.1" value="40">
+      </div>
     </div>
+    <p class="foot">Skatter och avgifter används bara i uppdelningen under ”Så räknas priset”. Tibber-priset i Home Assistant innehåller dem redan, så totalpriset ändras inte.</p>
 
     <div class="sec-h">Anslutning till Home Assistant</div>
     <div class="group">
@@ -273,6 +295,14 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
       <button type="button" class="btn danger" id="aDel" hidden>Ta bort apparat</button>
     </div>
   </div>
+
+  <div class="sheet-bg" id="why" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Så räknas priset">
+      <div class="why-h"><h3>Så räknas priset</h3><button type="button" class="xbtn" id="whyClose" aria-label="Stäng">×</button></div>
+      <div class="card" id="whyBody"></div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" hidden></div>
 </div>
 
@@ -315,7 +345,7 @@ window.addEventListener('unhandledrejection', e => { setMsg('Error: ' + ((e.reas
 
 /* ---------- Tabs ---------- */
 let curTab = 'live';
-const TITLES = { live: 'Elpris', apps: 'Apparater', prices: 'Priser', settings: 'Inst\u00e4llningar' };
+const TITLES = { live: 'Elpris', apps: 'Apparater', prices: 'Priser', settings: 'Inställningar' };
 function showTab(t) {
   curTab = t;
   ['live', 'apps', 'prices', 'settings'].forEach(n => { $('#v-' + n).hidden = n !== t; });
@@ -379,6 +409,14 @@ function feeSek() {
   if (curUnit && !/SEK|kr/i.test(curUnit)) return 0;
   const o = parseFloat(String(feeCfg.ore).replace(',', '.'));
   return isNaN(o) ? 0 : o / 100;
+}
+
+// Taxes and fees included in the Tibber price (skatter och avgifter), öre/kWh.
+// Home Assistant only gives the combined Tibber price, so this value is used to split it in the breakdown.
+const taxCfg = { ore: ls.get('tax_ore') !== '' ? ls.get('tax_ore') : '40' };
+function taxOre() {
+  const o = parseFloat(String(taxCfg.ore).replace(',', '.'));
+  return isNaN(o) ? 0 : Math.round(o);
 }
 
 function send(msg) {
@@ -534,6 +572,7 @@ function render() {
   $('#price').textContent = isNaN(total) ? '–' : (sek ? String(Math.round(total * 100)) : total.toFixed(2));
   $('#unit').textContent = sek ? 'öre / kWh' : unit;
   $('#ore').textContent = (!isNaN(total) && sek && fee > 0) ? `inkl. nätavgift ${Math.round(fee * 100)} öre` : '';
+  $('#whyBtn').hidden = isNaN(total) || !sek;
 
   // Price level of the current slot compared with all known slots (cheapest / most expensive 20 %)
   const sv = prices.map(p => p.v).sort((a, b) => a - b);
@@ -544,8 +583,8 @@ function render() {
   }
   const parts = [];
   if (level) parts.push({ lo: 'Billigt just nu', hi: 'Dyrt just nu', mid: 'Normalt pris' }[level]);
-  if (slot) parts.push(`kl. ${hhmm(slot.t)}\u2013${hhmm(new Date(slot.t.getTime() + stepMs()))}`);
-  $('#levelText').textContent = parts.join(' \u2022 ');
+  if (slot) parts.push(`kl. ${hhmm(slot.t)}–${hhmm(new Date(slot.t.getTime() + stepMs()))}`);
+  $('#levelText').textContent = parts.join(' • ');
   $('#ldot').hidden = !level;
   // NB: only 'lo' / 'hi' get a modifier class; 'mid' must not be used as a class name (it is used for layout elsewhere)
   $('#ldot').className = 'ldot' + (level === 'lo' || level === 'hi' ? ' ' + level : '');
@@ -562,14 +601,42 @@ function render() {
   if (future.length) {
     const m = future.reduce((x, y) => y.v < x.v ? y : x);
     const dayLabel = m.t.toDateString() === today ? '' : ' (imorgon)';
-    $('#next').textContent = `${hhmm(m.t)}${dayLabel} \u00b7 ${P(m.v + fee)}`;
+    $('#next').textContent = `${hhmm(m.t)}${dayLabel} · ${P(m.v + fee)}`;
   } else $('#next').textContent = '–';
 
   areaChart($('#chartHero'), false);
   areaChart($('#chartFull'), true);
   renderPriceLists();
   renderAppliances();
+  if (!$('#why').hidden) renderWhy();
 }
+
+/* ---------- Price breakdown (Så räknas priset) ---------- */
+function renderWhy() {
+  const body = $('#whyBody');
+  if (!isSekUnit() || isNaN(lastTotal)) { body.innerHTML = '<div class="empty">Priset är inte tillgängligt ännu.</div>'; return; }
+  const slot = currentSlot();
+  const feeO = Math.round(feeSek() * 100);
+  const totalO = Math.round(lastTotal * 100);
+  const taxO = taxOre();
+  const spotO = totalO - feeO;           // Tibber's own price (energy + taxes and fees)
+  const energyO = spotO - taxO;          // energy part; absorbs rounding so the parts always add up
+  const items = [{ n: 'Energi', d: 'Elpriset från Tibber', v: energyO, c: 'var(--blue)' }];
+  if (taxO !== 0) items.push({ n: 'Skatter och avgifter', d: 'Handelsavgifter, elcertifikat, ursprungsgarantier m.m. (från Tibber)', v: taxO, c: 'var(--orange)' });
+  if (feeO !== 0) items.push({ n: 'Nätavgift', d: 'Ellevio AB (ditt värde)', v: feeO, c: 'var(--purple)' });
+  const o = (v, plus) => (v < 0 ? '− ' : (plus ? '+ ' : '')) + Math.abs(v) + ' öre';
+  const pos = items.map(i => Math.max(i.v, 0)), sum = pos.reduce((a, b) => a + b, 0) || 1;
+  const bar = items.map((i, k) => `<i style="width:${(pos[k] / sum * 100).toFixed(2)}%;background:${i.c}"></i>`).join('');
+  const rows = items.map((i, k) => `<div class="wrow"><i class="wdot" style="background:${i.c}"></i><div class="mid"><div class="t" style="font-weight:600">${esc(i.n)}</div><div class="s">${esc(i.d)}</div></div><b class="wv">${o(i.v, k > 0)}</b></div>`).join('');
+  const sub = slot ? (resCfg === '60' ? `Timpris från kl. ${hhmm(slot.t)}` : `Kvartspris kl. ${hhmm(slot.t)}–${hhmm(new Date(slot.t.getTime() + stepMs()))}`) : '';
+  body.innerHTML = `<div class="wbig">${totalO}<small>öre/kWh</small></div>`
+    + `<div class="s" style="margin-top:2px">${esc(sub)}</div>`
+    + `<div class="wbar">${bar}</div>${rows}`
+    + `<div class="wrow wtot"><span class="weq">=</span><div class="mid"><div class="t" style="font-weight:600">Totalt</div><div class="s">≈ ${(totalO / 100).toFixed(2).replace('.', ',')} kr per kWh</div></div><b class="wv">${totalO} öre</b></div>`
+    + `<p class="s" style="margin:14px 0 0">Home Assistant ger bara Tibbers totalpris. Delningen mellan energi och skatter och avgifter räknas med ditt värde för skatter och avgifter (Inställningar).</p>`;
+}
+function openWhy() { renderWhy(); $('#why').hidden = false; }
+function closeWhy() { $('#why').hidden = true; }
 
 /* ---------- Charts ---------- */
 // Monotone cubic smoothing (no overshoot) through the given points
@@ -594,7 +661,7 @@ function monotone(pts) {
 }
 
 function areaChart(el, full) {
-  if (prices.length < 2) { el.innerHTML = '<div class="empty">Anslut till Home Assistant f\u00f6r att se priserna.</div>'; return; }
+  if (prices.length < 2) { el.innerHTML = '<div class="empty">Anslut till Home Assistant för att se priserna.</div>'; return; }
   const k = full ? 'f' : 'h';
   const fee = feeSek(), step = stepMs(), now = Date.now();
   const W = 400, H = full ? 270 : 150, pl = full ? 34 : 4, pr = 4, pt = full ? 14 : 24, pb = full ? 22 : 36;
@@ -659,7 +726,7 @@ function areaChart(el, full) {
         const x1 = X(a.t.getTime() + step / 2), x2 = X(b.t.getTime() + step / 2), mx = Math.min(Math.max((x1 + x2) / 2, 80), W - 80);
         const dayTag = a.t.toDateString() === new Date().toDateString() ? '' : ' (imorgon)';
         s += `<line x1="${x1.toFixed(1)}" x2="${x2.toFixed(1)}" y1="${bottom + 9}" y2="${bottom + 9}" stroke="var(--sec)" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>`;
-        s += `<text x="${mx.toFixed(1)}" y="${bottom + 25}" text-anchor="middle">Dyraste timmarna ${hm(a.t)}\u2013${hm(new Date(b.t.getTime() + step))}${dayTag}</text>`;
+        s += `<text x="${mx.toFixed(1)}" y="${bottom + 25}" text-anchor="middle">Dyraste timmarna ${hm(a.t)}–${hm(new Date(b.t.getTime() + step))}${dayTag}</text>`;
       }
     }
   }
@@ -669,8 +736,8 @@ function areaChart(el, full) {
 
 function renderPriceLists() {
   const b = hourBuckets(), today = new Date().toDateString(), fee = feeSek();
-  const row = (o, cls) => `<div class="row"><span>kl. ${pad(o.t.getHours())}\u2013${pad((o.t.getHours() + 1) % 24)}${o.t.toDateString() === today ? '' : ' (imorgon)'}</span><b class="${cls}">${P(o.v + fee)}</b></div>`;
-  const none = '<div class="empty">Ingen prisprognos tillg\u00e4nglig.</div>';
+  const row = (o, cls) => `<div class="row"><span>kl. ${pad(o.t.getHours())}–${pad((o.t.getHours() + 1) % 24)}${o.t.toDateString() === today ? '' : ' (imorgon)'}</span><b class="${cls}">${P(o.v + fee)}</b></div>`;
+  const none = '<div class="empty">Ingen prisprognos tillgänglig.</div>';
   $('#cheapList').innerHTML = [...b].sort((x, y) => x.v - y.v).slice(0, 5).map(o => row(o, 'g')).join('') || none;
   $('#dearList').innerHTML = [...b].sort((x, y) => y.v - x.v).slice(0, 3).map(o => row(o, 'r')).join('') || none;
 }
@@ -680,11 +747,11 @@ function renderPriceLists() {
    Read with fetch(); written through the shell_command.save_appliances action
    (the browser cannot write files itself). A copy is kept in localStorage as a fallback. */
 const CATS = {
-  kok: { l: 'K\u00f6k', i: '\ud83c\udf73', c: '52,199,89' },
-  klimat: { l: 'Klimat', i: '\u2744\ufe0f', c: '10,132,255' },
-  tvatt: { l: 'Tv\u00e4tt', i: '\ud83d\udc55', c: '255,149,0' },
-  vardagsrum: { l: 'Vardagsrum', i: '\ud83d\udecb\ufe0f', c: '175,82,222' },
-  ovrigt: { l: '\u00d6vrigt', i: '\ud83d\udd0c', c: '142,142,147' }
+  kok: { l: 'Kök', i: '🍳', c: '52,199,89' },
+  klimat: { l: 'Klimat', i: '❄️', c: '10,132,255' },
+  tvatt: { l: 'Tvätt', i: '👕', c: '255,149,0' },
+  vardagsrum: { l: 'Vardagsrum', i: '🛋️', c: '175,82,222' },
+  ovrigt: { l: 'Övrigt', i: '🔌', c: '142,142,147' }
 };
 const catOf = a => CATS[a.cat] ? a.cat : 'ovrigt';
 let appliances = [], editId = null, catFilter = 'all';
@@ -713,13 +780,13 @@ async function loadAppliances() {
 
 async function saveAppliances() {
   ls.set('appliances_cache', JSON.stringify(appliances));
-  if (!ws || !authed) { toast('Sparad bara i webbl\u00e4saren \u2013 anslut till Home Assistant f\u00f6r att spara p\u00e5 Green.', true); return; }
+  if (!ws || !authed) { toast('Sparad bara i webbläsaren – anslut till Home Assistant för att spara på Green.', true); return; }
   try {
     const json = JSON.stringify(appliances, null, 2);
     const r = await send({ type: 'call_service', domain: 'shell_command', service: 'save_appliances', service_data: { data: b64(json) }, return_response: true });
     const resp = r && r.response;
     if (resp && resp.returncode !== 0) throw new Error((resp.stderr || '').trim() || ('returncode ' + resp.returncode));
-    toast('Sparad \u2713');
+    toast('Sparad ✓');
   } catch (err) {
     toast('Kunde inte spara: ' + ((err && err.message) || JSON.stringify(err)), true);
   }
@@ -734,7 +801,7 @@ function renderChips(el) {
 }
 
 function fillList(el, limit) {
-  if (!appliances.length) { el.innerHTML = '<div class="empty">Inga apparater \u00e4nnu. Tryck p\u00e5 L\u00e4gg till f\u00f6r att skapa en.</div>'; return; }
+  if (!appliances.length) { el.innerHTML = '<div class="empty">Inga apparater ännu. Tryck på Lägg till för att skapa en.</div>'; return; }
   const items = appliances.filter(a => catFilter === 'all' || catOf(a) === catFilter).slice(0, limit);
   const fee = feeSek(), now = Date.now(), st = stepMs();
   const future = prices.filter(p => p.t.getTime() + st > now);
@@ -746,12 +813,12 @@ function fillList(el, limit) {
     let best = '';
     if (cost != null && cheap) {
       const cc = kwh * (cheap.v + fee), save = cost - cc;
-      best = save >= 0.005 ? `Billigast ${hhmm(cheap.t)}${cheap.t.toDateString() === today ? '' : ' (imorgon)'} \u00b7 ${K(cc)}` : 'Billigast just nu';
+      best = save >= 0.005 ? `Billigast ${hhmm(cheap.t)}${cheap.t.toDateString() === today ? '' : ' (imorgon)'} · ${K(cc)}` : 'Billigast just nu';
     }
     return `<div class="app-item" data-id="${esc(a.id)}" role="button" tabindex="0"><span class="ico" style="background:rgba(${c.c},.16)">${c.i}</span>`
-      + `<div class="mid"><div class="t">${esc(a.name)}</div><div class="s">${esc(c.l)} \u2022 ${esc(num(kwh))} kWh per k\u00f6rning</div></div>`
-      + `<div class="rt"><div class="cost">${cost == null ? '\u2013' : K(cost)}</div><div class="s">${esc(best)}</div></div><span class="chev">\u203a</span></div>`;
-  }).join('') || '<div class="empty">Inga apparater i den h\u00e4r kategorin.</div>';
+      + `<div class="mid"><div class="t">${esc(a.name)}</div><div class="s">${esc(c.l)} • ${esc(num(kwh))} kWh per körning</div></div>`
+      + `<div class="rt"><div class="cost">${cost == null ? '–' : K(cost)}</div><div class="s">${esc(best)}</div></div><span class="chev">›</span></div>`;
+  }).join('') || '<div class="empty">Inga apparater i den här kategorin.</div>';
 }
 
 function renderAppliances() {
@@ -786,7 +853,7 @@ function resetForm() {
   $('#aCat').value = 'ovrigt';
   $('#aMode').value = 'kwh'; syncMode();
   $('#aDel').hidden = true;
-  $('#sheetTitle').textContent = 'L\u00e4gg till apparat';
+  $('#sheetTitle').textContent = 'Lägg till apparat';
 }
 function openSheet(id) {
   resetForm();
@@ -818,8 +885,8 @@ $('#aSave').addEventListener('click', () => {
   const v2 = parseFloat(String($('#aV2').value).replace(',', '.'));
   const item = { id: editId || ('a' + Date.now().toString(36)), name, cat: $('#aCat').value };
   if (!name) { toast('Ange ett namn.', true); return; }
-  if (!(v1 > 0)) { toast(wh ? 'Ange watt som ett heltal st\u00f6rre \u00e4n 0.' : 'Ange kWh som ett tal st\u00f6rre \u00e4n 0, t.ex. 1,2.', true); return; }
-  if (wh && !(v2 > 0)) { toast('Ange antal timmar st\u00f6rre \u00e4n 0.', true); return; }
+  if (!(v1 > 0)) { toast(wh ? 'Ange watt som ett heltal större än 0.' : 'Ange kWh som ett tal större än 0, t.ex. 1,2.', true); return; }
+  if (wh && !(v2 > 0)) { toast('Ange antal timmar större än 0.', true); return; }
   if (wh) { item.watts = v1; item.hours = v2; item.kwh = Math.round(v1 * v2) / 1000; }
   else item.kwh = Math.round(v1 * 1000) / 1000;
   const i = appliances.findIndex(a => a.id === item.id);
@@ -844,9 +911,16 @@ document.addEventListener('click', e => {
   if (cb) { catFilter = cb.dataset.cat; renderAppliances(); }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet();
+  if (e.key === 'Escape') { if (!$('#why').hidden) closeWhy(); else if (!$('#sheet').hidden) closeSheet(); }
   if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('app-item')) openSheet(e.target.dataset.id);
+  if (e.key === 'Enter' && e.target.id === 'priceRow') openWhy();
 });
+
+/* ---------- Breakdown controls ---------- */
+$('#priceRow').addEventListener('click', openWhy);
+$('#whyBtn').addEventListener('click', openWhy);
+$('#whyClose').addEventListener('click', closeWhy);
+$('#why').addEventListener('click', e => { if (e.target.id === 'why') closeWhy(); });
 
 /* ---------- Navigation ---------- */
 document.querySelectorAll('.tab[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -881,11 +955,13 @@ $('#r60').addEventListener('click', () => { resCfg = '60'; ls.set('res', '60'); 
 $('#r15').addEventListener('click', () => { resCfg = '15'; ls.set('res', '15'); applyRes(); syncRes(); render(); });
 syncRes();
 
-// Grid fee controls
+// Grid fee and tax controls
 $('#fee').value = feeCfg.ore;
 $('#feeOn').checked = feeCfg.on;
+$('#tax').value = taxCfg.ore;
 $('#fee').addEventListener('input', e => { feeCfg.ore = e.target.value; ls.set('fee_ore', e.target.value); render(); });
 $('#feeOn').addEventListener('change', e => { feeCfg.on = e.target.checked; ls.set('fee_on', e.target.checked ? '1' : '0'); render(); });
+$('#tax').addEventListener('input', e => { taxCfg.ore = e.target.value; ls.set('tax_ore', e.target.value); if (!$('#why').hidden) renderWhy(); });
 
 $('#url').value = cfg.url;
 $('#entity').value = cfg.entity;
