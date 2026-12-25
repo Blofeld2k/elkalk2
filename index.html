@@ -99,6 +99,7 @@ h2{font-size:32px;font-weight:700;letter-spacing:-.025em;margin:0}
 .app-item .mid .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rt{text-align:right;max-width:50%}
 .cost{font-size:19px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rt .best{color:var(--accent)}
 .chev{color:var(--sec);font-size:24px;line-height:1}
 
 /* Controls */
@@ -194,7 +195,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
 <div class="app">
   <header class="head">
     <span class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg></span>
-    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span>· v17</span></span>
+    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span>· v18</span></span>
     <nav class="tabbar">
       <button type="button" class="tab on" data-tab="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>Live</button>
       <button type="button" class="tab" data-tab="apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8 6.5h.01M11 6.5h.01"/></svg>Apparater</button>
@@ -230,7 +231,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
       <div class="sec"><h2>Apparatkostnad</h2><button type="button" class="link" id="seeAll">Visa alla</button></div>
       <div class="chips" id="chipsLive"></div>
       <div class="group" id="appListLive"></div>
-      <div class="cta"><p>Vad kostar nästa körning?</p><button type="button" class="white" id="addCardBtn">Lägg till apparat</button></div>
+      <div class="cta"><p>Bästa tid att köra<br>mellan 08 och 22</p><button type="button" class="white" id="addCardBtn">Lägg till apparat</button></div>
     </div>
   </section>
 
@@ -240,7 +241,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
       <div class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8 6.5h.01M11 6.5h.01"/></svg></div>
       <div>
         <h1>Apparater</h1>
-        <p class="lead">Kostnad per körning med priset just nu</p>
+        <p class="lead">Kostnad just nu och bästa tid att köra mellan 08 och 22</p>
         <div class="chips" id="chipsAll"></div>
         <div class="group" id="appListAll"></div>
         <div class="cta"><p>Diskmaskin, tvättmaskin, elbil …</p><button type="button" class="white" id="addCardBtn2">Lägg till apparat</button></div>
@@ -321,7 +322,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
         <div class="field"><label for="aCat">Kategori</label><select id="aCat"><option value="kok">Kök</option><option value="klimat">Klimat</option><option value="tvatt">Tvätt</option><option value="vardagsrum">Vardagsrum</option><option value="ovrigt">Övrigt</option></select></div>
         <div class="field"><label for="aMode">Förbrukning</label><select id="aMode"><option value="kwh">kWh per körning</option><option value="wh">Watt × timmar per körning</option></select></div>
         <div class="field"><label for="aV1" id="aV1L">kWh</label><input id="aV1" type="text" inputmode="decimal" autocomplete="off" placeholder="t.ex. 1,2"></div>
-        <div class="field" hidden><label for="aV2">Timmar</label><input id="aV2" type="number" inputmode="decimal" min="0" step="any" placeholder="t.ex. 2"></div>
+        <div class="field"><label for="aV2" id="aV2L">Körtid i timmar</label><input id="aV2" type="text" inputmode="decimal" autocomplete="off" placeholder="t.ex. 2,5"></div>
       </div>
       <div class="cta"><button type="button" class="link" style="color:var(--red)" id="aDel" hidden>Ta bort apparat</button><span></span><button type="button" class="white" id="aSave">Spara</button></div>
     </div>
@@ -914,24 +915,62 @@ function renderChips(el) {
   el.innerHTML = chips.map(([k, l]) => `<button type="button" class="chipb${k === catFilter ? ' on' : ''}" data-cat="${k}">${esc(l)}</button>`).join('');
 }
 
+/* Best time to run: the start that gives the lowest average price over the whole run,
+   with the run starting and finishing between RUN_FROM and RUN_TO (local time) the same day. */
+const RUN_FROM = 8, RUN_TO = 22, DEFAULT_HOURS = 1;
+// Average price (excl. grid fee) between two times, or null if prices are missing for any part of it
+function avgPrice(from, to) {
+  const st = stepMs();
+  let sum = 0, covered = 0;
+  for (const p of prices) {
+    const a = Math.max(from, p.t.getTime()), b = Math.min(to, p.t.getTime() + st);
+    if (b > a) { sum += p.v * (b - a); covered += b - a; }
+  }
+  return to - from - covered > 1000 ? null : sum / (to - from);
+}
+function bestRun(hours) {
+  const len = hours * 3600e3, now = Date.now();
+  if (hours > RUN_TO - RUN_FROM) return { tooLong: true };
+  const fits = t => {
+    const a = new Date(t), b = new Date(t);
+    a.setHours(RUN_FROM, 0, 0, 0); b.setHours(RUN_TO, 0, 0, 0);
+    return t >= a.getTime() && t + len <= b.getTime();
+  };
+  let best = null;
+  prices.forEach(p => {
+    const t = p.t.getTime();
+    if (t < now || !fits(t)) return;
+    const v = avgPrice(t, t + len);
+    if (v != null && (!best || v < best.v - 1e-9)) best = { t, end: t + len, v };
+  });
+  if (fits(now)) {
+    const v = avgPrice(now, now + len);
+    if (v != null && (!best || v <= best.v + 0.001)) best = { t: now, end: now + len, v, now: true };
+  }
+  return best;
+}
+function bestText(a, fee) {
+  if (!prices.length) return '';
+  const b = bestRun(a.hours > 0 ? Number(a.hours) : DEFAULT_HOURS);
+  if (!b) return 'Ingen ledig tid före kl. ' + RUN_TO;
+  if (b.tooLong) return `Körtiden ryms inte mellan ${pad(RUN_FROM)} och ${RUN_TO}`;
+  const cost = K((Number(a.kwh) || 0) * (b.v + fee));
+  if (b.now) return `Bäst att köra nu · ${cost}`;
+  const day = new Date(b.t).toDateString() === new Date().toDateString() ? 'idag' : 'imorgon';
+  return `Kör ${day} ${hhmm(new Date(b.t))}–${hhmm(new Date(b.end))} · ${cost}`;
+}
+
 function fillList(el, limit) {
   if (!appliances.length) { el.innerHTML = '<div class="empty">Inga apparater ännu. Tryck på Lägg till för att skapa en.</div>'; return; }
   const items = appliances.filter(a => catFilter === 'all' || catOf(a) === catFilter).slice(0, limit);
-  const fee = feeSek(), now = Date.now(), st = stepMs();
-  const future = prices.filter(p => p.t.getTime() + st > now);
-  const cheap = future.length ? future.reduce((x, y) => y.v < x.v ? y : x) : null;
-  const cur = lastTotal, today = new Date().toDateString();
+  const fee = feeSek(), cur = lastTotal;
   el.innerHTML = items.map(a => {
     const kwh = Number(a.kwh) || 0, c = CATS[catOf(a)];
     const cost = isNaN(cur) ? null : kwh * cur;
-    let best = '';
-    if (cost != null && cheap) {
-      const cc = kwh * (cheap.v + fee), save = cost - cc;
-      best = save >= 0.005 ? `Billigast ${hhmm(cheap.t)}${cheap.t.toDateString() === today ? '' : ' (imorgon)'} · ${K(cc)}` : 'Billigast just nu';
-    }
+    const len = a.hours > 0 ? num(a.hours).replace('.', ',') + ' h' : 'körtid saknas';
     return `<div class="app-item" data-id="${esc(a.id)}" role="button" tabindex="0"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true">${c.i}</svg></span>`
-      + `<div class="mid"><div class="t">${esc(a.name)}</div><div class="s">${esc(c.l)} · ${esc(num(kwh))} kWh per körning</div></div>`
-      + `<div class="rt"><div class="cost">${cost == null ? '–' : K(cost)}</div><div class="s">${esc(best)}</div></div><span class="chev">›</span></div>`;
+      + `<div class="mid"><div class="t">${esc(a.name)}</div><div class="s">${esc(c.l)} · ${esc(num(kwh).replace('.', ','))} kWh · ${len}</div></div>`
+      + `<div class="rt"><div class="cost">${cost == null ? '–' : K(cost)}</div><div class="s best">${esc(bestText(a, fee))}</div></div><span class="chev">›</span></div>`;
   }).join('') || '<div class="empty">Inga apparater i den här kategorin.</div>';
 }
 
@@ -945,7 +984,7 @@ function renderAppliances() {
 // kWh accepts decimals (comma or dot); watt accepts whole numbers
 function syncMode() {
   const wh = $('#aMode').value === 'wh';
-  $('#aV2').parentElement.hidden = !wh;
+  $('#aV2L').textContent = wh ? 'Körtid i timmar' : 'Körtid i timmar (för bästa starttid)';
   $('#aV1').placeholder = wh ? 't.ex. 1500' : 't.ex. 1,2';
   $('#aV1L').textContent = wh ? 'Watt' : 'kWh';
   $('#aV1').inputMode = wh ? 'numeric' : 'decimal';
@@ -978,8 +1017,8 @@ function openSheet(id) {
     editId = id;
     $('#aName').value = a.name;
     $('#aCat').value = catOf(a);
-    if (a.watts != null && a.hours != null) { $('#aMode').value = 'wh'; syncMode(); $('#aV1').value = Math.round(a.watts); $('#aV2').value = a.hours; }
-    else { $('#aMode').value = 'kwh'; syncMode(); $('#aV1').value = String(a.kwh).replace('.', ','); }
+    if (a.watts != null && a.hours != null) { $('#aMode').value = 'wh'; syncMode(); $('#aV1').value = Math.round(a.watts); $('#aV2').value = String(a.hours).replace('.', ','); }
+    else { $('#aMode').value = 'kwh'; syncMode(); $('#aV1').value = String(a.kwh).replace('.', ','); $('#aV2').value = a.hours > 0 ? String(a.hours).replace('.', ',') : ''; }
     $('#aDel').hidden = false;
     $('#sheetTitle').textContent = 'Redigera apparat';
   }
@@ -997,13 +1036,14 @@ $('#aSave').addEventListener('click', () => {
   const raw1 = $('#aV1').value.trim().replace(',', '.');
   const okNum = wh ? /^\d+$/.test(raw1) : /^\d+(\.\d+)?$/.test(raw1);
   const v1 = okNum ? parseFloat(raw1) : NaN;
-  const v2 = parseFloat(String($('#aV2').value).replace(',', '.'));
+  const raw2 = $('#aV2').value.trim().replace(',', '.');
+  const v2 = /^\d+(\.\d+)?$/.test(raw2) ? parseFloat(raw2) : NaN;
   const item = { id: editId || ('a' + Date.now().toString(36)), name, cat: $('#aCat').value };
   if (!name) { toast('Ange ett namn.', true); return; }
   if (!(v1 > 0)) { toast(wh ? 'Ange watt som ett heltal större än 0.' : 'Ange kWh som ett tal större än 0, t.ex. 1,2.', true); return; }
-  if (wh && !(v2 > 0)) { toast('Ange antal timmar större än 0.', true); return; }
+  if ((wh || raw2) && !(v2 > 0)) { toast('Ange körtiden i timmar, t.ex. 2,5.', true); return; }
   if (wh) { item.watts = v1; item.hours = v2; item.kwh = Math.round(v1 * v2) / 1000; }
-  else item.kwh = Math.round(v1 * 1000) / 1000;
+  else { item.kwh = Math.round(v1 * 1000) / 1000; if (v2 > 0) item.hours = v2; }
   const i = appliances.findIndex(a => a.id === item.id);
   if (i >= 0) appliances[i] = item; else appliances.push(item);
   closeSheet();
