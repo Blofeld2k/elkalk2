@@ -24,6 +24,17 @@ It is a single static file: `index.html`. No build step, no external requests ex
 - **Locally:** just open `index.html` in a browser (or serve the folder with any static server over plain HTTP).
 - **GitHub Pages / other HTTPS hosting:** works only if your Home Assistant is also reachable over HTTPS (browsers block `https` pages from talking to plain `http`/`ws` servers).
 
+### Update button
+
+Copy `home-assistant/update_webapp.sh` to `/config/update_webapp.sh` and add to `configuration.yaml`:
+
+```yaml
+shell_command:
+  update_webapp: "sh /config/update_webapp.sh {{ repo }}"
+```
+
+Call `shell_command.update_webapp` with `repo: elkalk2`. It downloads the latest commit directly, so there is no wait for GitHub's cache. An open page notices the new version within a minute and reloads itself.
+
 ## Security notes
 
 - The URL, token and chosen sensor are stored only in your browser's `localStorage`. They are never written to this repository.
