@@ -29,7 +29,7 @@ lightMq.addEventListener('change', applyTheme);
   --lead:#d2d2d7;--btn:#fff;--btn-t:#1b1b1e;--btn-h:#e9e4fa;--tip:#fff;--tip-t:#1b1b1e;--tip-s:#5b5b63;
   --bar:#19191b;--scrim:rgba(0,0,0,.62);--track:rgba(255,255,255,.2);--strong:#fff;
   --ico:var(--tile);--ico-t:#fff;--cheap:var(--green);--dear:var(--red);
-  --g1:#8f76e0;--g2:#cbbcff;--gf:#8f76e0;
+  --night:rgba(0,0,0,.36);--g1:#8f76e0;--g2:#cbbcff;--gf:#8f76e0;
 }
 /* Light theme: white and grey, with purple as the only accent */
 :root[data-theme=light]{
@@ -40,7 +40,7 @@ lightMq.addEventListener('change', applyTheme);
   --lead:#4a4a51;--btn:#1b1b1e;--btn-t:#fff;--btn-h:#38383d;--tip:#1b1b1e;--tip-t:#fff;--tip-s:#b9b9c0;
   --bar:#ffffff;--scrim:rgba(20,20,24,.38);--track:rgba(0,0,0,.2);--strong:#1b1b1e;
   --ico:#e6e6e9;--ico-t:#1b1b1e;--cheap:var(--label);--dear:var(--label);
-  --g1:#5a42ad;--g2:#5a42ad;--gf:#7a64c4;
+  --night:rgba(30,26,48,.09);--g1:#5a42ad;--g2:#5a42ad;--gf:#7a64c4;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -223,7 +223,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
 <div class="app">
   <header class="head">
     <span class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg></span>
-    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span id="ver">· v28</span></span>
+    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span id="ver">· v29</span></span>
     <nav class="tabbar">
       <button type="button" class="tab on" data-tab="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>Live</button>
       <button type="button" class="tab" data-tab="apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8 6.5h.01M11 6.5h.01"/></svg>Apparater</button>
@@ -737,6 +737,7 @@ function drawCharts() {
 let resizeT;
 window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(drawCharts, 120); });
 
+const NIGHT_FROM = 22, NIGHT_TO = 6; // night shading in the charts
 function areaChart(el, full) {
   if (prices.length < 2) { el._c = null; el.innerHTML = '<div class="empty">Anslut till Home Assistant för att se priserna.</div>'; return; }
   const k = full ? 'f' : 'h';
@@ -771,6 +772,16 @@ function areaChart(el, full) {
   }
   s += `<path d="${area}" fill="url(#ag${k})" opacity=".5"/>`;
   s += `<path d="${area}" fill="url(#ag${k})" clip-path="url(#cf${k})"/>`;
+  // Night hours are shaded (on top of the fill, below the line)
+  const isNight = p => { const h = p.t.getHours(); return h >= NIGHT_FROM || h < NIGHT_TO; };
+  for (let i = 0; i < prices.length; i++) {
+    if (!isNight(prices[i])) continue;
+    let j = i;
+    while (j + 1 < prices.length && isNight(prices[j + 1])) j++;
+    const x1 = Math.max(pl, X(prices[i].t.getTime())), x2 = Math.min(pl + iw, X(prices[j].t.getTime() + step));
+    s += `<rect class="night" x="${x1.toFixed(1)}" y="${pt - 2}" width="${Math.max(0, x2 - x1).toFixed(1)}" height="${bottom - pt + 2}" fill="var(--night)"/>`;
+    i = j;
+  }
   s += `<path d="${line}" fill="none" stroke="url(#lg${k})" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 
   // Now marker
