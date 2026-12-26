@@ -98,7 +98,7 @@ h2{font-size:26px;font-weight:700;letter-spacing:-.025em;margin:0}
 .ico svg{width:25px;height:25px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mid{flex:1;min-width:0}
 .app-item .mid .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rt{text-align:right;max-width:50%}
+.rt{text-align:right;max-width:60%}
 .cost{font-size:17px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .rt .best{color:var(--accent)}
 .chev{color:var(--sec);font-size:24px;line-height:1}
@@ -195,7 +195,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
 <div class="app">
   <header class="head">
     <span class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg></span>
-    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span id="ver">· v25</span></span>
+    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span id="ver">· v26</span></span>
     <nav class="tabbar">
       <button type="button" class="tab on" data-tab="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>Live</button>
       <button type="button" class="tab" data-tab="apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8 6.5h.01M11 6.5h.01"/></svg>Apparater</button>
@@ -942,10 +942,10 @@ function bestText(a, fee) {
   if (!b) return 'Ingen ledig tid före kl. ' + RUN_TO;
   if (b.tooLong) return `Körtiden ryms inte mellan ${pad(RUN_FROM)} och ${RUN_TO}`;
   const cost = K((Number(a.kwh) || 0) * (b.v + fee));
-  if (b.now) return `Bäst att köra nu · ${cost}`;
+  if (b.now) return `För billigast pris, kör nu · ${cost}`;
   const day = new Date(b.t).toDateString() === new Date().toDateString() ? 'idag' : 'imorgon';
-  if (!(a.hours > 0)) return `Kör ${day} kl. ${hhmm(new Date(b.t))} · ${cost}`; // length unknown, so no end time
-  return `Kör ${day} ${hhmm(new Date(b.t))}–${hhmm(new Date(b.end))} · ${cost}`;
+  if (!(a.hours > 0)) return `För billigast pris, kör ${day} kl. ${hhmm(new Date(b.t))} · ${cost}`; // length unknown, so no end time
+  return `För billigast pris, kör ${day} ${hhmm(new Date(b.t))}–${hhmm(new Date(b.end))} · ${cost}`;
 }
 
 function fillList(el, limit) {
