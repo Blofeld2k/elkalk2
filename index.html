@@ -16,7 +16,8 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--label);font:17px/1.4 Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html{overflow-y:scroll;scrollbar-gutter:stable}
+body{margin:0;background:var(--bg);color:var(--label);font:16px/1.4 Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 button{font:inherit;border:0;cursor:pointer;margin:0;color:inherit;background:none;padding:0}
 input,select{font:inherit;color:var(--label)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -37,24 +38,23 @@ input,select{font:inherit;color:var(--label)}
 .tab.add{order:9}
 
 /* Tile left, specification right */
-.view{padding:64px 0 72px}
-.split{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:72px;align-items:center}
-.split.top{align-items:start}
-.split.top .tile{position:sticky;top:32px}
-.tile{container-type:inline-size;width:100%;aspect-ratio:1;border-radius:44px;background:var(--tile);box-shadow:var(--tile-shadow);display:grid;place-items:center;color:#fff}
+.view{padding:56px 0 72px}
+.split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:64px;align-items:start}
+.split .tile{position:sticky;top:32px}
+.tile{container-type:inline-size;width:100%;aspect-ratio:1;border-radius:36px;background:var(--tile);box-shadow:var(--tile-shadow);display:grid;place-items:center;color:#fff}
 .tile>svg{width:52%;height:52%;fill:none;stroke:#fff;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 .tile.price{cursor:pointer}
 .tile-in{display:flex;flex-direction:column;align-items:center;gap:2cqw}
-.num{font-size:min(46cqw,calc(132cqw / var(--len,3)));font-weight:800;letter-spacing:-.05em;margin-left:-.05em;line-height:.95;font-variant-numeric:tabular-nums}
-.unit{font-size:max(15px,5.4cqw);color:#d9d0ee;font-weight:500}
-h1{font-size:54px;font-weight:700;letter-spacing:-.035em;margin:0;line-height:1.08}
-.lead{font-size:20px;color:#d2d2d7;margin:6px 0 30px}
-h2{font-size:32px;font-weight:700;letter-spacing:-.025em;margin:0}
+.num{font-size:min(42cqw,calc(120cqw / var(--len,3)));font-weight:800;letter-spacing:-.05em;margin-left:-.05em;line-height:.95;font-variant-numeric:tabular-nums}
+.unit{font-size:max(12px,5.4cqw);color:#d9d0ee;font-weight:500}
+h1{font-size:44px;font-weight:700;letter-spacing:-.035em;margin:0;line-height:1.08}
+.lead{font-size:17px;color:#d2d2d7;margin:4px 0 24px}
+h2{font-size:26px;font-weight:700;letter-spacing:-.025em;margin:0}
 
 /* Specification rows */
 .spec{border-top:1px solid var(--sep);padding:15px 0 14px}
-.lab,.sec-h,.field label{display:block;font-size:12.5px;letter-spacing:.075em;text-transform:uppercase;color:var(--sec);font-weight:500}
-.val{font-size:19px;margin-top:3px;min-height:27px;font-variant-numeric:tabular-nums}
+.lab,.sec-h,.field label{display:block;font-size:11.5px;letter-spacing:.075em;text-transform:uppercase;color:var(--sec);font-weight:500}
+.val{font-size:17px;margin-top:2px;min-height:24px;font-variant-numeric:tabular-nums}
 .val.lvl{display:flex;align-items:center;gap:9px}
 .ldot{width:9px;height:9px;border-radius:50%;background:var(--sec);flex:none}
 .ldot.lo{background:var(--green)}.ldot.hi{background:var(--red)}
@@ -62,14 +62,15 @@ h2{font-size:32px;font-weight:700;letter-spacing:-.025em;margin:0}
 .trio i{font-style:normal;color:var(--sec);margin-right:6px}
 .trio span{white-space:nowrap}
 .cta{display:flex;align-items:center;justify-content:space-between;gap:20px;border-top:1px solid var(--sep);padding-top:20px}
-.cta p{margin:0;color:var(--accent);font-size:19px;line-height:1.35;font-weight:500}
-.white{background:#fff;color:#1b1b1e;border-radius:999px;padding:11px 24px;font-size:16px;font-weight:600;white-space:nowrap;flex:none}
+.cta.end{justify-content:flex-end}
+.cta p{margin:0;color:var(--accent);font-size:16px;line-height:1.35;font-weight:500}
+.white{background:#fff;color:#1b1b1e;border-radius:999px;padding:10px 21px;font-size:15px;font-weight:600;white-space:nowrap;flex:none}
 .white:hover{background:#e9e4fa}
 .white:active{opacity:.75}
 
 .block{margin-top:72px}
 .sec{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:18px}
-.link{color:var(--accent);font-size:17px}
+.link{color:var(--accent);font-size:15px}
 .sec-h{margin:38px 0 10px}
 .sec-h:first-child{margin-top:0}
 .group{border-bottom:1px solid var(--sep)}
@@ -78,47 +79,47 @@ h2{font-size:32px;font-weight:700;letter-spacing:-.025em;margin:0}
 .row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 0;min-height:54px}
 .row b{font-weight:600;font-variant-numeric:tabular-nums}
 .row b.g{color:var(--green)}.row b.r{color:var(--red)}
-.t{font-size:18px}
-.s{font-size:14px;color:var(--sec);margin-top:1px}
-.foot{font-size:14px;color:var(--sec);margin:10px 0 0;max-width:62ch}
+.t{font-size:16px}
+.s{font-size:13px;color:var(--sec);margin-top:1px}
+.foot{font-size:13px;color:var(--sec);margin:10px 0 0;max-width:62ch}
 .empty{padding:18px 0;color:var(--sec);font-size:16px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 72px}
 
 /* Chips */
 .chips{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 18px;margin:0 -3px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chipb{padding:7px 17px;border-radius:999px;background:var(--fill);font-size:15px;white-space:nowrap}
+.chipb{padding:7px 17px;border-radius:999px;background:var(--fill);font-size:14px;white-space:nowrap}
 .chipb.on{background:#fff;color:#1b1b1e;font-weight:600}
 
 /* Appliance rows */
 .app-item{display:flex;align-items:center;gap:16px;padding:14px 0;cursor:pointer}
 .app-item:hover .t{color:var(--accent)}
-.ico{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;background:var(--tile);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);flex:none}
+.ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--tile);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);flex:none}
 .ico svg{width:25px;height:25px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mid{flex:1;min-width:0}
 .app-item .mid .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rt{text-align:right;max-width:50%}
-.cost{font-size:19px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cost{font-size:17px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .rt .best{color:var(--accent)}
 .chev{color:var(--sec);font-size:24px;line-height:1}
 
 /* Controls */
 .seg{display:inline-flex;background:var(--fill);border-radius:999px;padding:3px}
-.seg button{padding:7px 18px;border-radius:999px;font-size:15px;font-weight:500;color:var(--sec)}
+.seg button{padding:6px 16px;border-radius:999px;font-size:14px;font-weight:500;color:var(--sec)}
 .seg button.on{background:#fff;color:#1b1b1e;font-weight:600}
 .field{padding:13px 0 11px}
-.field input,.field select{width:100%;border:0;background:transparent;padding:4px 0;font-size:18px;outline:none;-webkit-appearance:none;appearance:none}
+.field input,.field select{width:100%;border:0;background:transparent;padding:4px 0;font-size:16px;outline:none;-webkit-appearance:none;appearance:none}
 .field select option{background:var(--raise);color:var(--label)}
 .field input::placeholder{color:var(--sec);opacity:.8}
 .field:focus-within{box-shadow:0 1px 0 var(--accent)}
 .field:focus-within label{color:var(--accent)}
 .pad{padding:20px 0}
 .btns{display:flex;flex-wrap:wrap;gap:12px}
-.ghost{background:var(--fill);border-radius:999px;padding:11px 24px;font-size:16px;font-weight:600}
+.ghost{background:var(--fill);border-radius:999px;padding:10px 21px;font-size:15px;font-weight:600}
 #msg{font-size:15px;margin:14px 0 0;word-break:break-word;color:var(--sec)}
 #msg:empty{display:none}
 #msg.err{color:var(--red)}
-.num-in{width:96px;text-align:right;padding:8px 14px;border-radius:11px;border:0;background:var(--fill);font-size:18px;font-weight:600;outline:none;flex:none}
+.num-in{width:96px;text-align:right;padding:8px 14px;border-radius:11px;border:0;background:var(--fill);font-size:16px;font-weight:600;outline:none;flex:none}
 .num-in:focus{box-shadow:0 0 0 2px var(--accent)}
 .switch{position:relative;display:inline-block;flex:none;width:52px;height:31px;margin:0}
 .switch input{position:absolute;opacity:0;width:0;height:0}
@@ -130,11 +131,13 @@ h2{font-size:32px;font-weight:700;letter-spacing:-.025em;margin:0}
 
 /* Chart */
 svg.ch{width:100%;height:auto;display:block;overflow:visible}
-svg.ch text{fill:var(--sec);font-size:12.5px}
+svg.ch text{fill:var(--sec);font-size:12px}
 #chartHero,#chartFull{position:relative;touch-action:pan-y;cursor:crosshair}
 .tip{position:absolute;left:0;top:0;pointer-events:none;background:#fff;color:#1b1b1e;border-radius:13px;padding:8px 14px 9px;white-space:nowrap;box-shadow:0 10px 24px rgba(0,0,0,.45);z-index:2;will-change:transform}
 .tip b{display:block;font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
 .tip span{font-size:13px;color:#5b5b63}
+svg.ch .day{stroke:#fff;stroke-opacity:.55;stroke-width:1.5;stroke-dasharray:.1 5;stroke-linecap:round}
+svg.ch text.dl{fill:var(--label)}
 svg.ch .gl{stroke:var(--sep);stroke-width:1}
 
 /* Sheet and toast */
@@ -164,18 +167,15 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
   .head{padding-top:calc(20px + env(safe-area-inset-top,0px))}
   .pill{margin-left:auto}
   .view{padding:30px 0 130px}
-  .split{grid-template-columns:minmax(0,1fr);gap:32px}
-  .split.top .tile{position:static}
-  .tile{max-width:300px;margin:0 auto;border-radius:36px}
-  .split.top .tile{max-width:104px;margin:0;border-radius:24px}
-  .split.top{gap:20px}
-  h1{font-size:42px}
-  .lead{font-size:18px;margin-bottom:22px}
+  .split{grid-template-columns:minmax(0,1fr);gap:22px}
+  .split .tile{position:static;width:132px;border-radius:26px}
+  h1{font-size:36px}
+  .lead{font-size:16px;margin-bottom:20px}
   .block{margin-top:52px}
   .cols{grid-template-columns:1fr}
-  h2{font-size:27px}
+  h2{font-size:23px}
   .link{white-space:nowrap}
-  .app-item{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:1px 14px;align-items:start}
+  .app-item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:1px 14px;align-items:start}
   .app-item .ico{grid-row:1/3;align-self:center}
   .app-item .rt{display:contents}
   .app-item .rt .s{grid-column:2/4;text-align:left;margin:0}
@@ -195,7 +195,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
 <div class="app">
   <header class="head">
     <span class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg></span>
-    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span>· v20</span></span>
+    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span>· v21</span></span>
     <nav class="tabbar">
       <button type="button" class="tab on" data-tab="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>Live</button>
       <button type="button" class="tab" data-tab="apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8 6.5h.01M11 6.5h.01"/></svg>Apparater</button>
@@ -217,8 +217,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
         <div class="spec"><span class="lab">Prisnivå</span><div class="val lvl"><i class="ldot" id="ldot" hidden></i><span id="levelText">–</span></div></div>
         <div class="spec"><span class="lab">Idag</span><div class="val trio"><span><i>Lägst</i><span id="min">–</span></span><span><i>Snitt</i><span id="avg">–</span></span><span><i>Högst</i><span id="max">–</span></span></div></div>
         <div class="spec"><span class="lab">Billigast kommande</span><div class="val" id="next">–</div></div>
-        <div class="spec"><span class="lab">Nätavgift</span><div class="val" id="ore">–</div></div>
-        <div class="cta"><p><span id="krNow">–</span><br>per kWh just nu</p><button type="button" class="white" id="whyBtn">Så räknas priset</button></div>
+        <div class="cta end"><button type="button" class="white" id="whyBtn">Så räknas priset</button></div>
       </div>
     </div>
 
@@ -232,13 +231,13 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
       <div class="sec"><h2>Apparatkostnad</h2><button type="button" class="link" id="seeAll">Visa alla</button></div>
       <div class="chips" id="chipsLive"></div>
       <div class="group" id="appListLive"></div>
-      <div class="cta"><p>Bästa tid att köra<br>mellan 08 och 22</p><button type="button" class="white" id="addCardBtn">Lägg till apparat</button></div>
+      <div class="cta end"><button type="button" class="white" id="addCardBtn">Lägg till apparat</button></div>
     </div>
   </section>
 
   <!-- APPARATER -->
   <section class="view" id="v-apps" hidden>
-    <div class="split top">
+    <div class="split">
       <div class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8 6.5h.01M11 6.5h.01"/></svg></div>
       <div>
         <h1>Apparater</h1>
@@ -252,7 +251,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
 
   <!-- PRISER -->
   <section class="view" id="v-prices" hidden>
-    <div class="split top">
+    <div class="split">
       <div class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20v-7M12 20V5M18 20v-10"/></svg></div>
       <div>
         <h1>Priser</h1>
@@ -268,7 +267,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
 
   <!-- INSTÄLLNINGAR -->
   <section class="view" id="v-settings" hidden>
-    <div class="split top">
+    <div class="split">
       <div class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></div>
       <div>
         <h1>Inställningar</h1>
@@ -605,8 +604,6 @@ function render() {
   $('#price').textContent = isNaN(total) ? '–' : (sek ? String(Math.round(total * 100)) : total.toFixed(2));
   $('#unit').textContent = sek ? 'öre / kWh' : unit;
   $('#price').style.setProperty('--len', Math.max(2, $('#price').textContent.length));
-  $('#krNow').textContent = K(total);
-  $('#ore').textContent = (sek && fee > 0) ? `Ellevio AB · ${Math.round(fee * 100)} öre ingår` : 'Ingår inte i priset';
   $('#whyBtn').hidden = isNaN(total) || !sek;
 
   // Price level of the current slot compared with all known slots (cheapest / most expensive 20 %)
@@ -707,7 +704,7 @@ function areaChart(el, full) {
   if (prices.length < 2) { el._c = null; el.innerHTML = '<div class="empty">Anslut till Home Assistant för att se priserna.</div>'; return; }
   const k = full ? 'f' : 'h';
   const fee = feeSek(), step = stepMs(), now = Date.now();
-  const W = Math.max(280, Math.round(el.clientWidth) || 400), H = full ? 290 : 230, pl = full ? 34 : 4, pr = 4, pt = full ? 14 : 24, pb = full ? 24 : 38;
+  const W = Math.max(280, Math.round(el.clientWidth) || 400), H = full ? 290 : 262, pl = full ? 34 : 4, pr = 4, pt = full ? 14 : 24, pb = full ? 24 : 62;
   const iw = W - pl - pr, ih = H - pt - pb;
   const vs = prices.map(p => p.v + fee);
   let max = Math.max(...vs), min = Math.min(...vs);
@@ -745,14 +742,17 @@ function areaChart(el, full) {
   s += `<text x="${nowX.toFixed(1)}" y="${pt - 7}" text-anchor="${anchor}">Nu</text>`;
   s += `<circle cx="${nowX.toFixed(1)}" cy="${ny.toFixed(1)}" r="5" fill="#fff" stroke="var(--bg)" stroke-width="2"/>`;
 
-  if (full) {
-    prices.forEach((p, i) => {
-      if (p.t.getMinutes() === 0 && p.t.getHours() % (W < 480 ? 12 : 6) === 0) {
-        const label = p.t.getHours() === 0 ? p.t.toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric' }) : hhmm(p.t);
-        s += `<text x="${pts[i].x.toFixed(1)}" y="${H - 5}" text-anchor="middle">${label}</text>`;
-      }
-    });
-  } else {
+  // Hour labels, and a dotted line where a new day starts
+  const every = W >= 800 ? 3 : 6;
+  prices.forEach((p, i) => {
+    if (p.t.getMinutes() !== 0 || p.t.getHours() % every !== 0) return;
+    const midnight = p.t.getHours() === 0, x = Math.max(pl, X(p.t.getTime()));
+    if (midnight && i > 0) s += `<line class="day" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pt - 2}" y2="${bottom + 5}"/>`;
+    if (i > 0 && !midnight && x - pl < 56) return; // no room next to the first date
+    const label = midnight ? p.t.toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric' }) : W >= 480 ? hhmm(p.t) : pad(p.t.getHours());
+    s += `<text${midnight ? ' class="dl"' : ''} x="${x.toFixed(1)}" y="${bottom + 19}" text-anchor="${i === 0 ? 'start' : 'middle'}">${label}</text>`;
+  });
+  if (!full) {
     // Most expensive 3-hour window from now on, marked only if it is above the average of the whole graph
     const w = Math.max(1, Math.round(3 * 3600e3 / step));
     const fi = prices.findIndex(p => p.t.getTime() + step > now);
@@ -769,8 +769,8 @@ function areaChart(el, full) {
         const a = arr[bi], b = arr[bi + w - 1];
         const x1 = X(a.t.getTime() + step / 2), x2 = X(b.t.getTime() + step / 2), mx = Math.min(Math.max((x1 + x2) / 2, 122), W - 122);
         const dayTag = a.t.toDateString() === new Date().toDateString() ? 'idag' : 'imorgon';
-        s += `<line x1="${x1.toFixed(1)}" x2="${x2.toFixed(1)}" y1="${bottom + 9}" y2="${bottom + 9}" stroke="var(--sec)" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>`;
-        s += `<text x="${mx.toFixed(1)}" y="${bottom + 28}" text-anchor="middle">Dyrast framöver: ${dayTag} ${hhmm(a.t)}–${hhmm(new Date(b.t.getTime() + step))}</text>`;
+        s += `<line x1="${x1.toFixed(1)}" x2="${x2.toFixed(1)}" y1="${bottom + 33}" y2="${bottom + 33}" stroke="var(--sec)" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>`;
+        s += `<text x="${mx.toFixed(1)}" y="${bottom + 51}" text-anchor="middle">Dyrast framöver: ${dayTag} ${hhmm(a.t)}–${hhmm(new Date(b.t.getTime() + step))}</text>`;
         }
       }
     }
@@ -966,6 +966,7 @@ function bestText(a, fee) {
   const cost = K((Number(a.kwh) || 0) * (b.v + fee));
   if (b.now) return `Bäst att köra nu · ${cost}`;
   const day = new Date(b.t).toDateString() === new Date().toDateString() ? 'idag' : 'imorgon';
+  if (!(a.hours > 0)) return `Kör ${day} kl. ${hhmm(new Date(b.t))} · ${cost}`; // length unknown, so no end time
   return `Kör ${day} ${hhmm(new Date(b.t))}–${hhmm(new Date(b.end))} · ${cost}`;
 }
 
@@ -976,9 +977,9 @@ function fillList(el, limit) {
   el.innerHTML = items.map(a => {
     const kwh = Number(a.kwh) || 0, c = CATS[catOf(a)];
     const cost = isNaN(cur) ? null : kwh * cur;
-    const len = a.hours > 0 ? num(a.hours).replace('.', ',') + ' h' : 'körtid saknas';
+    const len = a.hours > 0 ? ' · ' + num(a.hours).replace('.', ',') + ' h' : '';
     return `<div class="app-item" data-id="${esc(a.id)}" role="button" tabindex="0"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true">${c.i}</svg></span>`
-      + `<div class="mid"><div class="t">${esc(a.name)}</div><div class="s">${esc(c.l)} · ${esc(num(kwh).replace('.', ','))} kWh · ${len}</div></div>`
+      + `<div class="mid"><div class="t">${esc(a.name)}</div><div class="s">${esc(c.l)} · ${esc(num(kwh).replace('.', ','))} kWh${len}</div></div>`
       + `<div class="rt"><div class="cost">${cost == null ? '–' : K(cost)}</div><div class="s best">${esc(bestText(a, fee))}</div></div><span class="chev">›</span></div>`;
   }).join('') || '<div class="empty">Inga apparater i den här kategorin.</div>';
 }
@@ -993,7 +994,7 @@ function renderAppliances() {
 // kWh accepts decimals (comma or dot); watt accepts whole numbers
 function syncMode() {
   const wh = $('#aMode').value === 'wh';
-  $('#aV2L').textContent = wh ? 'Körtid i timmar' : 'Körtid i timmar (för bästa starttid)';
+  $('#aV2').parentElement.hidden = !wh;
   $('#aV1').placeholder = wh ? 't.ex. 1500' : 't.ex. 1,2';
   $('#aV1L').textContent = wh ? 'Watt' : 'kWh';
   $('#aV1').inputMode = wh ? 'numeric' : 'decimal';
@@ -1027,7 +1028,7 @@ function openSheet(id) {
     $('#aName').value = a.name;
     $('#aCat').value = catOf(a);
     if (a.watts != null && a.hours != null) { $('#aMode').value = 'wh'; syncMode(); $('#aV1').value = Math.round(a.watts); $('#aV2').value = String(a.hours).replace('.', ','); }
-    else { $('#aMode').value = 'kwh'; syncMode(); $('#aV1').value = String(a.kwh).replace('.', ','); $('#aV2').value = a.hours > 0 ? String(a.hours).replace('.', ',') : ''; }
+    else { $('#aMode').value = 'kwh'; syncMode(); $('#aV1').value = String(a.kwh).replace('.', ','); }
     $('#aDel').hidden = false;
     $('#sheetTitle').textContent = 'Redigera apparat';
   }
@@ -1045,14 +1046,14 @@ $('#aSave').addEventListener('click', () => {
   const raw1 = $('#aV1').value.trim().replace(',', '.');
   const okNum = wh ? /^\d+$/.test(raw1) : /^\d+(\.\d+)?$/.test(raw1);
   const v1 = okNum ? parseFloat(raw1) : NaN;
-  const raw2 = $('#aV2').value.trim().replace(',', '.');
+  const raw2 = (wh ? $('#aV2').value : '').trim().replace(',', '.');
   const v2 = /^\d+(\.\d+)?$/.test(raw2) ? parseFloat(raw2) : NaN;
   const item = { id: editId || ('a' + Date.now().toString(36)), name, cat: $('#aCat').value };
   if (!name) { toast('Ange ett namn.', true); return; }
   if (!(v1 > 0)) { toast(wh ? 'Ange watt som ett heltal större än 0.' : 'Ange kWh som ett tal större än 0, t.ex. 1,2.', true); return; }
-  if ((wh || raw2) && !(v2 > 0)) { toast('Ange körtiden i timmar, t.ex. 2,5.', true); return; }
+  if (wh && !(v2 > 0)) { toast('Ange körtiden i timmar, t.ex. 2,5.', true); return; }
   if (wh) { item.watts = v1; item.hours = v2; item.kwh = Math.round(v1 * v2) / 1000; }
-  else { item.kwh = Math.round(v1 * 1000) / 1000; if (v2 > 0) item.hours = v2; }
+  else { item.kwh = Math.round(v1 * 1000) / 1000; const old = appliances.find(a => a.id === editId); if (old && old.hours > 0 && old.watts == null) item.hours = old.hours; }
   const i = appliances.findIndex(a => a.id === item.id);
   if (i >= 0) appliances[i] = item; else appliances.push(item);
   closeSheet();
