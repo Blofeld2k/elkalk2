@@ -195,7 +195,7 @@ svg.ch .gl{stroke:var(--sep);stroke-width:1}
 <div class="app">
   <header class="head">
     <span class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg></span>
-    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span id="ver">· v26</span></span>
+    <span class="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span><span id="ver">· v27</span></span>
     <nav class="tabbar">
       <button type="button" class="tab on" data-tab="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>Live</button>
       <button type="button" class="tab" data-tab="apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8 6.5h.01M11 6.5h.01"/></svg>Apparater</button>
@@ -1112,22 +1112,39 @@ if (cfg.token) $('#token').placeholder = '•••••• (sparad – lämna 
    Browsers keep files from /local/ for a long time. Compare with the file on the server and reload if it is newer. */
 const verOf = t => Number((/· v(\d+)</.exec(t) || [])[1]) || 0;
 const MY_VER = verOf($('#ver').outerHTML);
+const busy = () => !$('#sheet').hidden || /^(INPUT|SELECT)$/.test(document.activeElement.tagName); // never interrupt typing
+const pageUrl = () => location.href.split('#')[0];
+const canCheck = () => location.protocol.startsWith('http') && !document.hidden && !busy();
+// Full check: downloads the page. Returns true when the check was completed.
 async function checkUpdate() {
-  if (!location.protocol.startsWith('http') || document.hidden) return;
-  if (!$('#sheet').hidden || /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return; // never interrupt typing
+  if (!canCheck()) return false;
   try {
-    const url = location.href.split('#')[0];
-    const r = await fetch(url, { cache: 'reload' }); // also replaces the browser's saved copy
-    const v = r.ok ? verOf(await r.text()) : 0;
-    if (v <= MY_VER || !$('#sheet').hidden) return;
-    if (sessionStorage.getItem('updated_to') === String(v)) return; // already tried once, avoid a reload loop
-    sessionStorage.setItem('updated_to', String(v));
-    location.reload();
-  } catch {}
+    const r = await fetch(pageUrl(), { cache: 'reload' }); // also replaces the browser's saved copy
+    if (!r.ok) return false;
+    const v = verOf(await r.text());
+    if (busy()) return false;
+    if (v > MY_VER && sessionStorage.getItem('updated_to') !== String(v)) { // only one attempt per version, avoids a reload loop
+      sessionStorage.setItem('updated_to', String(v));
+      location.reload();
+    }
+    return true;
+  } catch { return false; }
 }
-checkUpdate();
-setInterval(checkUpdate, 60 * 1000);
-document.addEventListener('visibilitychange', checkUpdate);
+// Quick check every 5 s: asks only for the file's timestamp, and does the full check when it has changed
+let seenStamp = null, checking = false;
+async function quickCheck() {
+  if (checking || !canCheck()) return;
+  checking = true;
+  try {
+    const r = await fetch(pageUrl(), { method: 'HEAD', cache: 'no-store' });
+    const stamp = r.ok ? (r.headers.get('etag') || '') + (r.headers.get('last-modified') || '') : '';
+    if (stamp && stamp !== seenStamp && await checkUpdate()) seenStamp = stamp;
+  } catch {} finally { checking = false; }
+}
+quickCheck();
+setInterval(quickCheck, 5 * 1000);
+setInterval(checkUpdate, 60 * 1000); // fallback if the server gives no timestamp
+document.addEventListener('visibilitychange', quickCheck);
 
 syncMode();
 loadAppliances();

@@ -33,7 +33,7 @@ shell_command:
   update_webapp: "sh /config/update_webapp.sh {{ repo }}"
 ```
 
-Call `shell_command.update_webapp` with `repo: elkalk2`. It downloads the latest commit directly, so there is no wait for GitHub's cache. An open page notices the new version within a minute and reloads itself.
+Call `shell_command.update_webapp` with `repo: elkalk2`. It downloads the latest commit directly, so there is no wait for GitHub's cache. An open page notices the new version within about 5 seconds and reloads itself.
 
 ## Security notes
 
